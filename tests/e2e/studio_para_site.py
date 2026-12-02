@@ -2,7 +2,8 @@
 
 Grava no banco exatamente o que o Studio grava ao enviar uma foto (media_assets + hero_slides /
 in_portfolio / team_members.photo_media_id) e abre o site: a foto tem de aparecer na abertura,
-no portfólio e na equipe, com o endereço do Storage. Depois desfaz tudo.
+no portfólio e na equipe, com o endereço do Storage, sem tirar as fotos que já estavam lá; e a foto
+tirada do portfólio some do site. Depois desfaz tudo.
 Pré-requisitos: os mesmos de contratacao.py (banco, ponte e preview na porta 5177).
 """
 import subprocess, sys
@@ -12,6 +13,7 @@ SITE = "http://localhost:5177"
 STORAGE = "http://localhost:54400/storage/v1/object/public/media/"
 PSQL = ["runuser", "-u", "postgres", "--", "psql", "-h", "/tmp", "-p", "54330", "-U", "postgres", "-d", "gk", "-qAt", "-v", "ON_ERROR_STOP=1"]
 falhas = 0
+GOLEIRO = "Goleiro de futsal em posição de defesa, de uniforme vermelho, diante da rede"
 
 def sql(q):
     return subprocess.run(PSQL + ["-c", q], check=True, capture_output=True, text=True).stdout.strip()
@@ -32,6 +34,7 @@ insert into media_assets (kind, storage_path, width, height, alt, is_public, in_
 update team_members set photo_media_id = (select id from media_assets where storage_path = 'equipe/t-ana.jpg') where name = 'Ana Clara';
 """
 DESFAZ = """
+update media_assets set in_portfolio = true where storage_path = '/fotos/jogo-goleiro.jpg';
 update team_members set photo_media_id = (select id from media_assets where storage_path = '/fotos/ana-clara-lente.jpg') where name = 'Ana Clara';
 delete from hero_slides where headline = 'Teste';
 delete from media_assets where storage_path like 'home/t-%' or storage_path like 'portfolio/t-%' or storage_path like 'equipe/t-%';
@@ -58,7 +61,17 @@ try:
             ok(src("Teste: sem autorização") is None, f"[{label}] foto sem autorização não aparece")
             team = pg.evaluate("[...document.querySelectorAll('.team img')].map(i => i.getAttribute('src'))")
             ok(any(s and s.startswith(STORAGE + "equipe/t-ana") for s in team), f"[{label}] equipe mostra a nova foto da Ana Clara")
+            ok(src(GOLEIRO) is not None, f"[{label}] fotos que já estavam no portfólio continuam lá")
+            pg.wait_for_timeout(2500)
+            n_hero = pg.locator(".hero2-slide img").count()
+            ok(n_hero == 4, f"[{label}] abertura: a foto nova entra junto com as 3 que já estavam ({n_hero})")
             pg.close()
+        # "Tirar do portfólio" no Studio
+        sql("update media_assets set in_portfolio = false where storage_path = '/fotos/jogo-goleiro.jpg'")
+        pg = b.new_page(viewport={"width": 1440, "height": 860})
+        pg.goto(SITE + "/", wait_until="networkidle"); pg.wait_for_timeout(1500)
+        ok(pg.locator(f"img[alt='{GOLEIRO}']").count() == 0, "foto tirada do portfólio no Studio some do site")
+        pg.close()
         b.close()
 finally:
     sql(DESFAZ)

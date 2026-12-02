@@ -64,18 +64,29 @@ async function loadData() {
 const fotos = JSON.parse(readFileSync(join(root, "src", "lib", "fotos.json"), "utf8"));
 const variants = JSON.parse(readFileSync(join(root, "src", "lib", "fotos-variants.json"), "utf8"));
 async function heroPreload() {
+  const local = (src) => {
+    const v = variants[src];
+    if (!v) return "";
+    const set = v.widths.map((w) => `${v.base}-${w}.avif ${w}w`).join(", ");
+    return `<link rel="preload" as="image" type="image/avif" imagesrcset="${set}" imagesizes="(max-width: 900px) 100vw, 46vw" fetchpriority="high" />`;
+  };
   if (SB_URL && SB_KEY) {
     try {
-      const rows = await sb("hero_slides?select=id&active=eq.true&limit=1");
-      if (rows.length) return ""; // a equipe cadastrou fotos no Studio: a abertura vem do banco
+      // primeira foto da abertura cadastrada no Studio (as que já estavam no site também estão no banco)
+      const rows = await sb("hero_slides?select=sort,media:media_assets(storage_path,width,variants)&active=eq.true&order=sort.asc&limit=1");
+      const m = rows[0]?.media;
+      if (m?.storage_path?.startsWith("/")) return local(m.storage_path);
+      if (m?.storage_path && /\.jpe?g$/i.test(m.storage_path) && m.width) {
+        const stem = m.storage_path.replace(/\.jpe?g$/i, "");
+        const set = [...(m.variants ?? []).filter((w) => w < m.width).map((w) => `${mediaUrl(`${stem}-${w}.jpg`)} ${w}w`), `${mediaUrl(m.storage_path)} ${m.width}w`].join(", ");
+        return `<link rel="preload" as="image" imagesrcset="${set}" imagesizes="(max-width: 900px) 100vw, 46vw" fetchpriority="high" />`;
+      }
+      if (m) return "";
     } catch {
       /* sem banco: usa a pasta */
     }
   }
-  const v = variants[fotos.hero?.[0]?.src];
-  if (!v) return "";
-  const set = v.widths.map((w) => `${v.base}-${w}.avif ${w}w`).join(", ");
-  return `<link rel="preload" as="image" type="image/avif" imagesrcset="${set}" imagesizes="(max-width: 900px) 100vw, 46vw" fetchpriority="high" />`;
+  return local(fotos.hero?.[0]?.src);
 }
 
 function page(template, { path, title, description, image, jsonLd, body, preload }) {

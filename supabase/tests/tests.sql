@@ -623,3 +623,14 @@ begin
   raise notice 'ok 18c: sem sinal duplicado e sem pagamento acima do total';
 end $$;
 reset role;
+
+-- 19. fotos atuais do site já estão no banco: a primeira foto do Studio não apaga as outras
+do $$
+begin
+  set local role anon;
+  assert (select count(*) from public.media_assets where in_portfolio and storage_path like '/fotos/%') = 14, 'portfólio atual no banco';
+  assert exists (select 1 from public.media_assets where storage_path = '/fotos/jogo-goleiro.jpg' and in_portfolio), 'foto do portfólio visível ao público';
+  assert (select count(*) from public.hero_slides h join public.media_assets m on m.id = h.media_id where m.storage_path like '/fotos/%') = 3, 'abertura atual no banco';
+  raise notice 'ok 19: fotos atuais do site no banco, visíveis e editáveis pelo Studio';
+end $$;
+reset role;

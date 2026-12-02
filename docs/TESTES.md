@@ -7,9 +7,9 @@ Rodados em 02/12/2026, sobre o código desta entrega. Todos os números abaixo s
 | Teste | Resultado | Como repetir |
 | --- | --- | --- |
 | Motor de preços e Pix (`packages/core`) | 27 de 27 | `pnpm test` |
-| Banco, migrações 0001 a 0012 num Postgres 16 | 29 verificações em 18 blocos, todas ok | `pnpm db:test` |
+| Banco, migrações 0001 a 0013 num Postgres 16 | 30 verificações em 19 blocos, todas ok | `pnpm db:test` |
 | Contratação completa, do site ao Studio (computador e celular) | 28 de 28 | `tests/e2e/LEIA-ME.md` |
-| Foto enviada pelo Studio aparece no site (abertura, portfólio, equipe; computador e celular) | 10 de 10 | `tests/e2e/studio_para_site.py` |
+| Foto enviada pelo Studio aparece no site sem tirar as que já estavam; foto tirada do portfólio some (abertura, portfólio, equipe; computador e celular) | 15 de 15 | `tests/e2e/studio_para_site.py` |
 | GK Studio: eventos, equipes, fotos, conteúdo (Supabase simulado) | 36 de 36 | `apps/admin/tests/painel_simulado.py` |
 | GK Studio: pedidos, Pix, cancelamento, configurações | 19 de 19 | `apps/admin/tests/pedidos_simulado.py` |
 | Banco real (GK-MIDIAS-PROD), como visitante | pedido criado e desfeito; visitante não lê pedidos; chave Pix não exposta | ver abaixo |
@@ -40,7 +40,7 @@ No projeto GK-MIDIAS-PROD, como visitante (`anon`), dentro de uma transação de
 - configurações públicas com o prazo de cancelamento (24 h) e **sem** a chave Pix;
 - leitura direta da tabela de pedidos: recusada.
 
-Depois: 0 pedidos e 0 clientes no banco, 13 itens no catálogo, 2 pessoas na equipe, bucket `media` criado, 12 migrações registradas.
+Depois: 0 pedidos e 0 clientes no banco, 13 itens no catálogo, 2 pessoas na equipe, bucket `media` criado, 12 migrações registradas (13 depois da 0013, que cadastrou as 14 fotos do portfólio e as 3 da abertura).
 
 O teste pelo navegador contra o Supabase real fica para depois da publicação (ver o manual): este ambiente de trabalho não alcança o endereço do Supabase pela rede.
 

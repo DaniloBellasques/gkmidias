@@ -7,7 +7,7 @@
 | Projeto | `gkmidias` (`wzvfpcasoxovlzkhqrhw`) | `GK-MIDIAS-PROD` (`dqortshtztaikzrwrlel`) |
 | Região | EUA (us-east-1) | São Paulo (sa-east-1) |
 | Usado por | versões no ar hoje | esta entrega |
-| Estrutura | 35 tabelas, feitas fora deste repositório | migrações 0001 a 0012 deste repositório |
+| Estrutura | 35 tabelas, feitas fora deste repositório | migrações 0001 a 0013 deste repositório |
 | Situação | **intacto**, nada foi alterado | criado e validado em 02/12/2026 |
 
 ## Backup do banco antigo
@@ -60,3 +60,4 @@ Para recriar o banco novo do zero (por exemplo, numa conta nova): criar o projet
 | 0010_seguranca | limite de tentativas, pagamento sem duplicidade |
 | 0011_extensoes_supabase | compatibilidade com o esquema `extensions` do Supabase |
 | 0012_endurecimento | ajustes do verificador de segurança |
+| 0013_fotos_atuais_no_banco | fotos atuais do portfólio e da abertura cadastradas no banco, para o Studio editar |

@@ -7,7 +7,7 @@ apps/site        site público (React + Vite): início, /agendar, /eventos, /aut
 apps/admin       GK Studio (React + Vite): pedidos, Pix, cancelamento, conteúdo do site, eventos, fotos, configurações
 packages/core    regras de negócio em TypeScript: preço, partidas, deslocamento, sinal 30/70, Pix, validações
 supabase/
-  migrations/    banco completo, em ordem (0001 a 0012): tabelas, RLS, funções, conteúdo inicial
+  migrations/    banco completo, em ordem (0001 a 0013): tabelas, RLS, funções, conteúdo inicial
   functions/     Edge Functions: travel-quote, site-rebuild, notify (payment-* sem uso)
   tests/         testes do banco (Postgres 16 local)
 tests/e2e/       contratação completa, do site ao Studio, contra o banco migrado
@@ -43,7 +43,7 @@ docs/            manuais, relatórios e pendências
 ```bash
 pnpm install
 pnpm test        # motor de preços e Pix (27 testes)
-pnpm db:test     # banco num Postgres 16 local (18 blocos)
+pnpm db:test     # banco num Postgres 16 local (19 blocos)
 cp apps/site/.env.example apps/site/.env    # chaves PÚBLICAS do Supabase
 cp apps/admin/.env.example apps/admin/.env
 pnpm dev:site
