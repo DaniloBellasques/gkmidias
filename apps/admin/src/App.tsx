@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
-import { createClient, type Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "./lib/sb";
+import { Panel } from "./panel/Panel";
 import "./admin.css";
-
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-const supabase = url && anon ? createClient(url, anon) : null;
 
 /**
  * GK Admin — Fase 3: acesso da equipe.
  * Login por link mágico (Supabase Auth) + verificação de cadastro na equipe (função is_staff).
- * Os módulos (agenda, pedidos, financeiro…) entram na Fase 4.
+ * Depois do acesso confirmado, abre o painel (Etapa 6: eventos, equipes, campeonatos e fotos).
  */
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -40,7 +38,7 @@ export default function App() {
           onSubmit={async (e) => {
             e.preventDefault();
             setError(null);
-            const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin } });
+            const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin } });
             if (error) setError("Não foi possível enviar o link. Confira se o e-mail é da equipe.");
             else setSent(true);
           }}
@@ -66,17 +64,18 @@ export default function App() {
     return (
       <Shell>
         <p className="notice">Este acesso não está cadastrado na equipe da GK. Peça ao responsável para liberar.</p>
-        <button onClick={() => void supabase.auth.signOut()}>Sair</button>
+        <button onClick={() => void supabase!.auth.signOut()}>Sair</button>
       </Shell>
     );
 
-  return (
-    <Shell>
-      <h1>GK Admin</h1>
-      <p>Acesso confirmado. Os módulos do painel entram na próxima fase.</p>
-      <button onClick={() => void supabase.auth.signOut()}>Sair</button>
-    </Shell>
-  );
+  if (isStaff === null)
+    return (
+      <Shell>
+        <p className="muted">Verificando acesso…</p>
+      </Shell>
+    );
+
+  return <Panel email={session.user.email ?? ""} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

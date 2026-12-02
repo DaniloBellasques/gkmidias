@@ -314,3 +314,42 @@ begin
   raise notice 'ok 13: equipe cadastra e publica eventos';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- 14. envio de fotos (Etapa 6)
+do $$ begin
+  assert (select public and 'image/jpeg' = any (allowed_mime_types) from storage.buckets where id = 'media'), 'bucket media público, só imagens';
+end $$;
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare ev uuid; m uuid;
+begin
+  insert into storage.objects (bucket_id, name) values ('media', 'eventos/teste/foto-1.jpg');
+  insert into public.media_assets (kind, storage_path, alt, width, height, is_public, event_label)
+    values ('photo', 'eventos/teste/foto-1.jpg', 'Foto do jogo', 2400, 1600, true, 'Teste') returning id into m;
+  select id into ev from public.public_events where slug = 'final-copa-teste';
+  insert into public.event_media (event_id, media_id, sort) values (ev, m, 3);
+  update public.public_events set cover_media_id = m where id = ev;
+  raise notice 'ok 14a: equipe envia foto, monta galeria e escolhe capa';
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$
+declare n int;
+begin
+  perform pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('media', 'invasor.jpg')$q$, 'row-level security');
+  perform pg_temp.expect_error($q$insert into public.media_assets (kind, storage_path) values ('photo', 'x.jpg')$q$, 'row-level security');
+  select count(*) into n from storage.objects; assert n = 0, 'usuário fora da equipe não lista arquivos';
+  raise notice 'ok 14b: usuário logado fora da equipe não envia nem lista arquivos';
+end $$;
+reset role;
+
+set role anon;
+do $$ begin
+  perform pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('media', 'anonimo.jpg')$q$, 'row-level security');
+  raise notice 'ok 14c: visitante não envia arquivos';
+end $$;
+reset role;
