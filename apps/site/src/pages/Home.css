@@ -563,3 +563,113 @@
   flex-wrap: wrap;
   justify-content: center;
 }
+
+/* ---------- faixa de foto esportiva (após os serviços) ---------- */
+.sband {
+  position: relative;
+  min-height: clamp(460px, 78vh, 760px);
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--navy-950);
+}
+.sband-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.sband-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.85);
+}
+.sband-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--navy-950) 0%, rgb(7 23 47 / 0.6) 45%, rgb(7 23 47 / 0.15) 100%),
+    linear-gradient(to right, rgb(7 23 47 / 0.75), transparent 65%);
+}
+.sband-inner {
+  padding-top: 120px;
+  padding-bottom: clamp(48px, 8vw, 96px);
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+.sband-title {
+  max-width: 18ch;
+  margin: 0;
+}
+.sband-text {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--mist);
+  font-size: var(--t-md);
+}
+.sband-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.sband-caption {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  margin: 0;
+  color: var(--mist);
+  opacity: 0.7;
+}
+@media (max-width: 600px) {
+  .sband-caption {
+    position: static;
+    padding: 0 20px 16px;
+  }
+}
+
+/* ---------- próximos jogos e últimas galerias ---------- */
+.home-ev .wrap {
+  display: grid;
+  gap: clamp(56px, 8vw, 96px);
+}
+.home-ev-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+.home-ev-head h2 {
+  margin: 0;
+}
+.home-ev-all {
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+  text-underline-offset: 4px;
+}
+.home-ev-all:hover {
+  color: var(--gold-light);
+  text-decoration: underline;
+}
+.home-ev-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 24px;
+}
+@media (max-width: 960px) {
+  .home-ev-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .home-ev-grid {
+    grid-template-columns: 1fr;
+  }
+}

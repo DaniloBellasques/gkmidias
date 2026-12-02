@@ -5,7 +5,10 @@ import { Portfolio, type PortfolioItem } from "../components/Portfolio";
 import { MediaFrame } from "../components/MediaFrame";
 import { Chalk } from "../components/Chalk";
 import { useSettings } from "../components/Layout";
-import { getCatalog, type CatalogItem, type MediaAsset } from "../lib/api";
+import { getCatalog, mediaUrl, type CatalogItem, type MediaAsset } from "../lib/api";
+import { isUpcoming, listEvents, type PublicEvent } from "../lib/events";
+import { EventCard } from "../components/EventCard";
+import type { HeroItem } from "../lib/media";
 import { useSiteMedia } from "../lib/media";
 import { useParallax, useReveals } from "../lib/reveal";
 import { content } from "../content";
@@ -46,7 +49,12 @@ export function Home() {
   useEffect(() => {
     void getCatalog().then((r) => setCatalog(r.ok ? r.data.items.filter((i) => i.kind !== "addon") : []));
   }, []);
-  useReveals([media, catalog]);
+  const [events, setEvents] = useState<PublicEvent[] | null>(null);
+  useEffect(() => {
+    // falha ao ler eventos não quebra a página inicial: os blocos simplesmente não aparecem
+    void listEvents().then((r) => setEvents(r.ok ? r.data : []));
+  }, []);
+  useReveals([media, catalog, events]);
 
   const portfolio: PortfolioItem[] = useMemo(() => {
     if (!media) return [];
@@ -70,6 +78,9 @@ export function Home() {
       {/* primeira tela: o fundador e os serviços (referência "What I can offer") */}
       <Services catalog={catalog} images={media?.services ?? {}} wa={wa} first />
 
+      {/* faixa de foto esportiva em grande formato, logo após os serviços */}
+      {media?.hero[0] && <SportsBand slide={media.hero[0]} />}
+
       {/* índice de ações: as quatro portas do site GHC, em versão editorial */}
       <nav className="index" aria-label="Ações principais">
         <div className="wrap index-inner">
@@ -81,6 +92,9 @@ export function Home() {
       </nav>
 
       <Portfolio items={portfolio} />
+
+      {/* agenda e galerias reais, vindas dos eventos publicados no GK Admin */}
+      {events && <HomeEvents events={events} />}
 
       <section className="section moments" aria-labelledby="mm-title">
         <div className="wrap moments-head">
@@ -239,6 +253,60 @@ function About({ images }: { images: MediaAsset[] }) {
             <div className="about-wide"><dt className="t-caption">Coberturas em destaque</dt><dd>{content.about.highlights.join(", ")}</dd></div>
           </dl>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function SportsBand({ slide }: { slide: HeroItem }) {
+  const src = slide.media ? mediaUrl(slide.media.storage_path) : null;
+  if (!src) return null;
+  const [fx, fy] = slide.focal;
+  return (
+    <section className="sband" aria-labelledby="sband-title">
+      <div className="sband-bg" aria-hidden="true">
+        <img src={src} alt="" loading="lazy" style={{ objectPosition: `${fx * 100}% ${fy * 100}%` }} />
+      </div>
+      <div className="wrap sband-inner">
+        <h2 id="sband-title" className="t-display sband-title reveal-mask">
+          <span>{slide.headline}</span>
+        </h2>
+        <p className="sband-text">Encontre o seu jogo, veja a galeria e compre as suas fotos.</p>
+        <div className="sband-actions">
+          <Link to="/eventos" className="btn btn-primary">Ver agenda e galerias</Link>
+          <Link to="/agendar" className="btn btn-ghost">Agendar um jogo</Link>
+        </div>
+      </div>
+      {slide.caption && <p className="sband-caption t-caption">{slide.caption}</p>}
+    </section>
+  );
+}
+
+function HomeEvents({ events }: { events: PublicEvent[] }) {
+  const upcoming = events.filter(isUpcoming).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 3);
+  const galleries = events.filter((e) => !isUpcoming(e)).slice(0, 3);
+  if (!upcoming.length && !galleries.length) return null;
+  return (
+    <section className="section home-ev" aria-label="Agenda e galerias">
+      <div className="wrap">
+        {upcoming.length > 0 && (
+          <div className="home-ev-block">
+            <header className="home-ev-head">
+              <h2 className="t-section reveal">Próximos jogos</h2>
+              <Link to="/eventos?aba=proximos" className="home-ev-all">Ver agenda</Link>
+            </header>
+            <div className="home-ev-grid">{upcoming.map((e) => <EventCard key={e.id} e={e} />)}</div>
+          </div>
+        )}
+        {galleries.length > 0 && (
+          <div className="home-ev-block">
+            <header className="home-ev-head">
+              <h2 className="t-section reveal">Últimas galerias</h2>
+              <Link to="/eventos" className="home-ev-all">Ver todas</Link>
+            </header>
+            <div className="home-ev-grid">{galleries.map((e) => <EventCard key={e.id} e={e} />)}</div>
+          </div>
+        )}
       </div>
     </section>
   );

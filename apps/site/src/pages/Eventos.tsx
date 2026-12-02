@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { PageBand } from "../components/PageBand";
 import { EventCard } from "../components/EventCard";
 import { isUpcoming, listEvents, matchup, type PublicEvent } from "../lib/events";
@@ -13,7 +13,8 @@ export function Eventos() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [sport, setSport] = useState<string | null>(null);
-  const [tab, setTab] = useState<"galerias" | "proximos">("galerias");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<"galerias" | "proximos">(params.get("aba") === "proximos" ? "proximos" : "galerias");
 
   useHead({
     title: "Agenda e galerias",
