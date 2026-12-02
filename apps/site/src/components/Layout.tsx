@@ -50,6 +50,7 @@ export function Layout() {
             <span className="menu-icon" aria-hidden="true" />
           </button>
           <nav id="nav" className={`nav ${menu ? "is-open" : ""}`} aria-label="Principal">
+            <NavLink to="/eventos">Eventos</NavLink>
             <a href="/#portfolio">Portfólio</a>
             <a href="/#servicos">Serviços</a>
             <a href="/#sobre">Sobre</a>
@@ -75,6 +76,7 @@ export function Layout() {
           </div>
           <nav className="foot-col" aria-label="Rodapé">
             <p className="t-caption">Navegar</p>
+            <Link to="/eventos">Eventos e galerias</Link>
             <a href="/#portfolio">Portfólio</a>
             <a href="/#servicos">Serviços</a>
             <a href="/#sobre">Sobre</a>

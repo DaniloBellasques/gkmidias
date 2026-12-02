@@ -1,0 +1,162 @@
+.ev-page {
+  padding-block: 40px 120px;
+}
+.ev-tools {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 40px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.ev-search {
+  position: relative;
+  max-width: 560px;
+}
+.ev-search svg {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--mist);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ev-search .input {
+  padding-left: 46px;
+  border-radius: 999px;
+  min-height: 54px;
+  background: var(--navy-900);
+}
+.ev-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ev-count {
+  margin-left: 6px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.chip-sm {
+  min-height: 34px;
+  font-size: var(--t-xs);
+}
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 24px;
+}
+.ev-feature {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+@media (max-width: 960px) {
+  .ev-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .ev-grid {
+    grid-template-columns: 1fr;
+  }
+  .ev-feature {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+.ev-skeleton {
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(90deg, var(--navy-900), var(--navy-800), var(--navy-900));
+  background-size: 200% 100%;
+  animation: ev-shimmer 1.4s linear infinite;
+}
+@keyframes ev-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ev-skeleton {
+    animation: none;
+  }
+}
+.ev-empty {
+  display: grid;
+  gap: 12px;
+  padding: 48px 0;
+  max-width: 60ch;
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sky);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* páginas de evento, equipe e campeonato */
+.evp-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: clamp(32px, 6vw, 96px);
+  padding-block: 56px;
+}
+.evp-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+}
+.evp-facts dt {
+  margin-bottom: 4px;
+}
+.evp-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.evp-facts a {
+  color: var(--paper);
+  text-decoration-color: var(--gold);
+  text-underline-offset: 4px;
+}
+.evp-buy {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--graphite-900);
+  border: 1px solid var(--line);
+}
+.evp-buy h2 {
+  font-size: 1.35rem;
+  font-stretch: 100%;
+}
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.share .btn {
+  min-height: 42px;
+  padding: 0 16px;
+  font-size: var(--t-sm);
+  border-radius: 999px;
+}
+.evp-more {
+  padding-block: 72px 120px;
+  border-top: 1px solid var(--line);
+}
+.evp-more h2 {
+  margin-bottom: 32px;
+}
+@media (max-width: 860px) {
+  .evp-info {
+    grid-template-columns: 1fr;
+  }
+}

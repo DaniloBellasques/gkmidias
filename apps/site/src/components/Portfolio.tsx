@@ -50,7 +50,24 @@ function withTransition(fn: () => void) {
   else fn();
 }
 
-export function Portfolio({ items }: { items: PortfolioItem[] }) {
+interface GalleryProps {
+  items: PortfolioItem[];
+  id?: string;
+  kicker?: string;
+  title?: string;
+  intro?: string;
+  emptyText?: string;
+}
+
+/** Galeria em mosaico. Os valores padrão são os do portfólio do início (comportamento inalterado). */
+export function Portfolio({
+  items,
+  id = "portfolio",
+  kicker = "Portfólio",
+  title = "O jogo visto de perto.",
+  intro = "Fotos e vídeos de partidas cobertas pela GK. Toque em qualquer imagem para ampliar.",
+  emptyText = "As fotos dos últimos jogos entram aqui em breve.",
+}: GalleryProps) {
   const [sport, setSport] = useState<string | null>(null);
   const [sel, setSel] = useState<Record<Sel, string | null>>({ event: null, athlete: null });
   const [open, setOpen] = useState<number | null>(null);
@@ -66,15 +83,15 @@ export function Portfolio({ items }: { items: PortfolioItem[] }) {
   );
 
   return (
-    <section id="portfolio" className="expo" aria-labelledby="pf-title">
+    <section id={id} className="expo" aria-labelledby={`${id}-title`}>
       <Chalk variant="touchline" className="expo-chalk" />
       <div className="wrap">
         <header className="expo-head">
           <div>
-            <p className="kicker">Portfólio</p>
-            <h2 id="pf-title" className="t-display">O jogo visto de perto.</h2>
+            <p className="kicker">{kicker}</p>
+            <h2 id={`${id}-title`} className="t-display">{title}</h2>
           </div>
-          <p className="t-body expo-intro">Fotos e vídeos de partidas cobertas pela GK. Toque em qualquer imagem para ampliar.</p>
+          <p className="t-body expo-intro">{intro}</p>
         </header>
 
         {(opts.sport.length > 1 || opts.event.length > 0 || opts.athlete.length > 0) && (
@@ -103,7 +120,7 @@ export function Portfolio({ items }: { items: PortfolioItem[] }) {
         )}
 
         {visible.length === 0 ? (
-          <p className="t-lead">{items.length === 0 ? "As fotos dos últimos jogos entram aqui em breve." : "Nenhuma foto com esses filtros."}</p>
+          <p className="t-lead">{items.length === 0 ? emptyText : "Nenhuma foto com esses filtros."}</p>
         ) : (
           <div className="expo-grid">
             <div className="expo-lead">

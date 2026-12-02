@@ -7,6 +7,9 @@ import { Home } from "./pages/Home";
 import { Agendar } from "./pages/Agendar";
 import { Autorizacao } from "./pages/Autorizacao";
 import { Pedido } from "./pages/Pedido";
+import { Eventos } from "./pages/Eventos";
+import { Evento } from "./pages/Evento";
+import { Grupo } from "./pages/Grupo";
 
 function Root() {
   return (
@@ -28,6 +31,10 @@ const router = createBrowserRouter([
           { path: "/agendar", element: <Agendar /> },
           { path: "/autorizacao", element: <Autorizacao /> },
           { path: "/pedido/:code", element: <Pedido /> },
+          { path: "/eventos", element: <Eventos /> },
+          { path: "/eventos/:slug", element: <Evento /> },
+          { path: "/equipes/:slug", element: <Grupo kind="equipe" /> },
+          { path: "/campeonatos/:slug", element: <Grupo kind="campeonato" /> },
           { path: "*", element: <NotFound /> },
         ],
       },
