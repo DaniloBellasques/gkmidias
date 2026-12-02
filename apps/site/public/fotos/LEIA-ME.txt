@@ -1,0 +1,23 @@
+FOTOS OFICIAIS DA GK — como usar
+
+1. Copie as fotos (JPG ou WebP, até ~600 KB cada) para esta pasta.
+2. Edite fotos.json. Exemplo:
+
+{
+  "hero": [
+    { "src": "/fotos/hero-final-sub13.jpg", "headline": "Cada jogo merece ser lembrado.",
+      "caption": "Sub-13 / Final da Copa ABC", "focal": [0.6, 0.4] }
+  ],
+  "portfolio": [
+    { "src": "/fotos/gol-arena.jpg", "width": 3000, "height": 2000, "sport": "Futebol",
+      "event": "Copa ABC 2026", "athlete": "Nº 10", "caption": "Gol da virada", "featured": true },
+    { "src": "/fotos/lance.mp4", "kind": "video", "poster": "/fotos/lance.jpg",
+      "width": 1080, "height": 1920, "sport": "Futsal", "event": "Liga SBC", "featured": true }
+  ],
+  "sobre": ["/fotos/kaique-campo.jpg", "/fotos/ana-bastidor.jpg"],
+  "servicos": { "cobertura-pacote": "/fotos/servico-pacote.jpg" }
+}
+
+"featured": true faz a foto/vídeo aparecer em Melhores momentos.
+"athlete" só com autorização de divulgação assinada pelo responsável.
+"focal" = ponto de interesse da foto (0 a 1, horizontal e vertical) para o recorte no celular.

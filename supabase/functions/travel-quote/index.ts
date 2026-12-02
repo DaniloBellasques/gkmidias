@@ -1,0 +1,81 @@
+// Cotação de deslocamento: endereço → coordenadas → distância REAL de rota (OpenRouteService).
+// Sem chave configurada ou endereço não encontrado → status "pending" (nunca inventa distância).
+import { adminClient, cors, env, json } from "../_shared/http.ts";
+
+const ORS = "https://api.openrouteservice.org";
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
+
+  let address = "";
+  try {
+    address = String((await req.json()).address ?? "").trim();
+  } catch {
+    return json({ error: "Corpo inválido" }, 400);
+  }
+  if (address.length < 8 || address.length > 300) return json({ error: "Informe o endereço completo" }, 400);
+
+  const key = env("ORS_API_KEY");
+  const db = adminClient();
+  const { data: cfg } = await db.from("travel_settings").select("base_lat, base_lng, per_km_cents").single();
+  if (!key || !cfg?.base_lat || !cfg?.base_lng || cfg.per_km_cents == null) {
+    return json({ status: "pending", reason: "Deslocamento ainda não configurado" });
+  }
+
+  // 1. geocodificação (limitada ao Brasil)
+  const geoUrl = new URL(`${ORS}/geocode/search`);
+  geoUrl.searchParams.set("api_key", key);
+  geoUrl.searchParams.set("text", address);
+  geoUrl.searchParams.set("boundary.country", "BR");
+  geoUrl.searchParams.set("size", "1");
+  const geoRes = await fetch(geoUrl);
+  if (!geoRes.ok) return json({ status: "pending", reason: "Serviço de mapas indisponível" });
+  const geo = await geoRes.json();
+  const feat = geo?.features?.[0];
+  if (!feat) return json({ status: "pending", reason: "Endereço não encontrado. Confira número, bairro e cidade." });
+  const [lng, lat] = feat.geometry.coordinates as [number, number];
+  const props = feat.properties ?? {};
+
+  // 2. rota de carro base → evento
+  const routeRes = await fetch(`${ORS}/v2/directions/driving-car`, {
+    method: "POST",
+    headers: { Authorization: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ coordinates: [[cfg.base_lng, cfg.base_lat], [lng, lat]] }),
+  });
+  if (!routeRes.ok) return json({ status: "pending", reason: "Não foi possível calcular a rota agora" });
+  const route = await routeRes.json();
+  const summary = route?.routes?.[0]?.summary;
+  if (!summary || typeof summary.distance !== "number") return json({ status: "pending", reason: "Rota não encontrada" });
+
+  const oneWayKm = Math.round((summary.distance / 1000) * 10) / 10;
+  const oneWayMinutes = Math.ceil((summary.duration ?? 0) / 60);
+  const state = typeof props.region_a === "string" ? props.region_a.slice(0, 2).toUpperCase() : null;
+
+  const { data: tq, error } = await db
+    .from("travel_quotes")
+    .insert({
+      address: props.label ?? address,
+      city: props.locality ?? props.localadmin ?? null,
+      state,
+      lat,
+      lng,
+      one_way_km: oneWayKm,
+      one_way_minutes: oneWayMinutes,
+    })
+    .select("id, address, one_way_km, one_way_minutes, city, state")
+    .single();
+  if (error) return json({ error: "Falha ao registrar cotação" }, 500);
+
+  const { data: travel } = await db.rpc("compute_travel", { one_way_km: oneWayKm, quote_city: tq.city, quote_state: tq.state }).single();
+
+  return json({
+    status: (travel as { status: string })?.status ?? "pending",
+    travelQuoteId: tq.id,
+    resolvedAddress: tq.address,
+    oneWayKm,
+    oneWayMinutes,
+    feeCents: (travel as { fee_cents: number })?.fee_cents ?? 0,
+    rule: (travel as { rule: string })?.rule,
+  });
+});

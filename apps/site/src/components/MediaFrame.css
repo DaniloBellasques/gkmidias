@@ -1,0 +1,62 @@
+.mf {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--navy-900);
+}
+/* tratamento cinematográfico leve, igual para todas as fotos */
+img.mf,
+video.mf {
+  filter: contrast(1.06) saturate(0.92);
+}
+.mf-mono {
+  filter: grayscale(1) contrast(1.1) brightness(0.92);
+}
+
+/* moldura editorial: espaço reservado para a foto oficial */
+.mf-slot {
+  position: relative;
+  overflow: hidden;
+  color: rgb(141 184 255 / 0.32);
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgb(36 65 143 / 0.55), transparent 60%),
+    linear-gradient(170deg, #0e1e47 0%, #0a1533 55%, #070f26 100%);
+  box-shadow: inset 0 0 0 1px rgb(141 184 255 / 0.12);
+}
+.slot-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.slot-label {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  right: 16px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--paper);
+}
+.slot-label em {
+  grid-column: 2;
+  font-style: normal;
+  font-family: var(--font-text);
+  font-weight: 500;
+  font-stretch: 100%;
+  font-size: var(--t-xs);
+  color: var(--mist);
+  line-height: 1.35;
+}
+.slot-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+}
