@@ -10,3 +10,4 @@ Da página inicial até o pedido na visão da equipe, contra um Postgres local c
 4. `python3 tests/e2e/contratacao.py` (Python com Playwright)
 
 Simulado de fora: só o ViaCEP. O deslocamento fica "a calcular" porque o teste não usa chave do OpenRouteService.
+5. `python3 tests/e2e/studio_para_site.py`: grava no banco o que o GK Studio grava ao enviar fotos (abertura, portfólio, equipe) e confere que o site mostra cada uma, sem publicar de novo. Desfaz tudo no fim.

@@ -46,18 +46,30 @@ http.createServer(async (req, res) => {
     m = url.pathname.match(/^\/rest\/v1\/(\w+)$/);
     if (m && ID.test(m[1]) && req.method === "GET") {
       const sel = url.searchParams.get("select") ?? "*";
-      if (sel.includes("(")) return send(200, []); // relações embutidas: fora do escopo da ponte (site cai na pasta /fotos)
-      const cols = sel === "*" ? "*" : sel.split(",").map((s) => s.trim()).filter((s) => ID.test(s)).join(", ");
+      // relações embutidas de um nível, como o PostgREST: "media:media_assets(*)" vira subconsulta pela chave estrangeira
+      const parts = sel.match(/[^,(]+(\([^)]*\))?/g)?.map((s) => s.trim()).filter(Boolean) ?? ["*"];
+      const cols = [];
+      for (const p of parts) {
+        const emb = p.match(/^(?:(\w+):)?(\w+)\(([^)]*)\)$/);
+        if (!emb) { if (p === "*" || ID.test(p)) cols.push(p === "*" ? "base.*" : `base.${p}`); continue; }
+        const [, alias, target, inner] = emb;
+        const fk = await pool.query(
+          `select a.attname from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+           where k.contype = 'f' and k.conrelid = ('public.' || $1)::regclass and k.confrelid = ('public.' || $2)::regclass limit 1`, [m[1], target]);
+        if (!fk.rows[0] || !ID.test(target)) continue;
+        const innerCols = inner.trim() === "*" ? "x.*" : inner.split(",").map((s) => s.trim()).filter((s) => ID.test(s)).map((s) => `x.${s}`).join(", ");
+        cols.push(`(select row_to_json(y) from (select ${innerCols} from public.${target} x where x.id = base.${fk.rows[0].attname}) y) as ${alias ?? target}`);
+      }
       const where = [], vals = [];
       for (const [k, v] of url.searchParams) {
         if (["select", "order", "limit", "offset"].includes(k) || !ID.test(k)) continue;
         const e = v.match(/^eq\.(.*)$/);
-        if (e) { vals.push(e[1]); where.push(`${k}::text = $${vals.length}`); }
+        if (e) { vals.push(e[1]); where.push(`base.${k}::text = $${vals.length}`); }
       }
       const ord = (url.searchParams.get("order") ?? "").split(".");
-      const order = ord[0] && ID.test(ord[0]) ? ` order by ${ord[0]} ${ord[1] === "desc" ? "desc" : "asc"}` : "";
+      const order = ord[0] && ID.test(ord[0]) ? ` order by base.${ord[0]} ${ord[1] === "desc" ? "desc" : "asc"}` : "";
       const lim = Number(url.searchParams.get("limit")) ? ` limit ${Number(url.searchParams.get("limit"))}` : "";
-      const sql = `select coalesce(json_agg(t), '[]') as r from (select ${cols} from public.${m[1]}${where.length ? " where " + where.join(" and ") : ""}${order}${lim}) t`;
+      const sql = `select coalesce(json_agg(t), '[]') as r from (select ${cols.join(", ") || "base.*"} from public.${m[1]} base${where.length ? " where " + where.join(" and ") : ""}${order}${lim}) t`;
       const r = await asAnon((c) => c.query(sql, vals), ip);
       return send(200, r.rows[0].r);
     }

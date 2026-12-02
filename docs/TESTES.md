@@ -9,6 +9,7 @@ Rodados em 02/12/2026, sobre o código desta entrega. Todos os números abaixo s
 | Motor de preços e Pix (`packages/core`) | 27 de 27 | `pnpm test` |
 | Banco, migrações 0001 a 0012 num Postgres 16 | 29 verificações em 18 blocos, todas ok | `pnpm db:test` |
 | Contratação completa, do site ao Studio (computador e celular) | 28 de 28 | `tests/e2e/LEIA-ME.md` |
+| Foto enviada pelo Studio aparece no site (abertura, portfólio, equipe; computador e celular) | 10 de 10 | `tests/e2e/studio_para_site.py` |
 | GK Studio: eventos, equipes, fotos, conteúdo (Supabase simulado) | 36 de 36 | `apps/admin/tests/painel_simulado.py` |
 | GK Studio: pedidos, Pix, cancelamento, configurações | 19 de 19 | `apps/admin/tests/pedidos_simulado.py` |
 | Banco real (GK-MIDIAS-PROD), como visitante | pedido criado e desfeito; visitante não lê pedidos; chave Pix não exposta | ver abaixo |
