@@ -605,3 +605,29 @@
     position: static;
   }
 }
+
+/* aceite dos termos na revisão final */
+.accept {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--mist);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.accept input {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  flex: none;
+  accent-color: var(--gold);
+}
+.accept a {
+  color: var(--gold-light);
+}
+.accept.is-invalid {
+  border-color: var(--danger);
+}

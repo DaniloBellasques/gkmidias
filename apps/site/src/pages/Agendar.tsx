@@ -67,6 +67,7 @@ export function Agendar() {
   const [sports, setSports] = useState<Sport[]>([]);
   const [quote, setQuote] = useState<ServerQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<{ code: string; token: string } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -85,7 +86,8 @@ export function Agendar() {
   const mains = catalog.items.filter((i) => i.kind === "package" && i.coverage_format === format);
   const main = catalog.items.find((i) => i.id === mainId) ?? null;
   const addonsForMain = main ? catalog.items.filter((i) => catalog.addons.some((a) => a.item_id === main.id && a.addon_id === i.id)) : [];
-  const extraItems = catalog.items.filter((i) => i.kind === "service" || i.kind === "product");
+  // valor zero = serviço sob orçamento: aparece na página inicial, não entra no carrinho
+  const extraItems = catalog.items.filter((i) => (i.kind === "service" || i.kind === "product") && i.unit_cents > 0);
   const needsAthletes = format === "package" || main?.model === "per_athlete";
 
   const cart: CartLine[] = useMemo(() => {
@@ -161,6 +163,7 @@ export function Agendar() {
 
   const submit = async () => {
     for (let s = 0; s < 5; s++) if (!validate(s)) return setStep(s);
+    if (!accepted) return setErrors({ accept: "Para enviar, aceite os termos" });
     setSending(true);
     setSubmitError(null);
     const r = await submitBooking({
@@ -171,6 +174,7 @@ export function Agendar() {
       game,
       cart,
       contact,
+      acceptTerms: accepted,
     });
     setSending(false);
     if (r.ok) setDone({ code: r.data.code, token: r.data.token });
@@ -319,6 +323,9 @@ export function Agendar() {
                   {errors.main && <p className="error">{errors.main}</p>}
                 </fieldset>
               )}
+              {format === "single" && mains.length === 0 && catalog.items.length > 0 && (
+                <p className="notice">A cobertura avulsa é combinada direto com a GK. {settings?.whatsapp ? "Chame no WhatsApp para saber o valor." : ""}</p>
+              )}
               {format && mains.length === 0 && catalog.items.length === 0 && (
                 <p className="notice">Os serviços ainda estão sendo cadastrados. Envie a solicitação pelo WhatsApp por enquanto.</p>
               )}
@@ -381,7 +388,7 @@ export function Agendar() {
               <Field label="WhatsApp com DDD" error={errors.whatsapp}>
                 <input className="input" inputMode="tel" value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value })} aria-invalid={!!errors.whatsapp} autoComplete="tel" placeholder="(11) 90000-0000" />
               </Field>
-              <Field label="E-mail (opcional)" error={errors.email} hint="Necessário para gerar o Pix do sinal">
+              <Field label="E-mail (opcional)" error={errors.email}>
                 <input className="input" type="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} aria-invalid={!!errors.email} autoComplete="email" />
               </Field>
               <Field label="Observações (opcional)">
@@ -400,6 +407,16 @@ export function Agendar() {
                 <div><dt>Formato</dt><dd>{format === "package" ? `Pacote · ${athletes} atletas` : "Avulso"}</dd></div>
                 <div><dt>Responsável</dt><dd>{contact.name} — {contact.whatsapp}</dd></div>
               </dl>
+              <label className={`accept ${errors.accept ? "is-invalid" : ""}`}>
+                <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setErrors({}); }} aria-invalid={!!errors.accept} aria-describedby={errors.accept ? "accept-err" : undefined} />
+                <span>
+                  Li e aceito os <Link to="/termos" target="_blank">Termos de serviço</Link>, a política de{" "}
+                  <Link to="/pagamentos" target="_blank">Pagamentos e cancelamento</Link> (sinal de 30% para garantir a data, saldo no dia do jogo,
+                  devolução do sinal se eu cancelar até {settings?.cancelRefundHours ?? 24} horas antes) e a{" "}
+                  <Link to="/privacidade" target="_blank">Política de privacidade</Link>.
+                </span>
+              </label>
+              {errors.accept && <p className="error" id="accept-err">{errors.accept}</p>}
               {submitError && <p className="error" role="alert">{submitError}</p>}
             </div>
           )}

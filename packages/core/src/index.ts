@@ -5,3 +5,4 @@ export * from "./pricing.ts";
 export * from "./status.ts";
 export * from "./schemas.ts";
 export * from "./whatsapp.ts";
+export * from "./pix.ts";

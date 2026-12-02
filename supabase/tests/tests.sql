@@ -96,7 +96,7 @@ begin
   perform pg_temp.expect_error('select count(*) from public.travel_settings', 'permission denied');
   perform pg_temp.expect_error('select count(*) from public.staff', 'permission denied');
   select count(*) into n from public.catalog_items;
-  assert n = 4, 'anon vê só os 4 itens ativos e públicos, viu ' || n;
+  assert n = 4 + 13, 'anon vê só os itens ativos e públicos (4 do teste + 13 do catálogo inicial), viu ' || n;
   perform pg_temp.expect_error($q$select public.compute_quote('[]', null, 5000)$q$, 'permission denied');
   perform pg_temp.expect_error($q$select public.confirm_provider_payment('x','x','x',1,'{}')$q$, 'permission denied');
   perform pg_temp.expect_error($q$select public.approve_order_date(gen_random_uuid(), '{}')$q$, 'permission denied');
@@ -105,7 +105,7 @@ begin
     'date', d, 'format', 'package', 'athletes', 10, 'travelQuoteId', 'cccccccc-0000-4000-8000-000000000040',
     'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','opponent','Time B','championship','Copa Teste','venueName','Arena Teste','address','Rua de Teste, 100 - Cidade'),
     'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10,"addonIds":["22222222-2222-4222-8222-222222222222"]}]'::jsonb,
-    'contact', jsonb_build_object('name','Responsável Teste','whatsapp','(11) 90000-0001','email','r@teste.com')));
+    'contact', jsonb_build_object('name','Responsável Teste','whatsapp','(11) 90000-0001','email','r@teste.com'), 'acceptTerms', true));
   code := r->>'code'; tok := r->>'token';
   assert code ~ '^GK-[A-Z2-9]{6}$', 'código do pedido';
   assert (r->'quote'->>'total')::int = 40000 + 15000 + 9000, 'total recalculado no servidor';
@@ -120,12 +120,23 @@ begin
     'date', d, 'format', 'package',
     'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
     'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10}]'::jsonb,
-    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'atletas');
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'atletas');
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
     'date', (now() at time zone 'America/Sao_Paulo')::date, 'format', 'single',
     'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
     'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
-    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'não está disponível');
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'não está disponível');
+  -- sem aceite dos termos não agenda; serviço sob orçamento não entra no carrinho
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
+    'date', d, 'format', 'single',
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'aceite os Termos');
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
+    'date', d, 'format', 'single',
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'fotografia-esportiva'), 'quantity', 1)),
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'sob orçamento');
   raise notice 'ok 4: visitante isolado; solicitação recalculada no servidor';
 end $$;
 reset role;
@@ -351,5 +362,144 @@ set role anon;
 do $$ begin
   perform pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('media', 'anonimo.jpg')$q$, 'row-level security');
   raise notice 'ok 14c: visitante não envia arquivos';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 15. Pix direto e cancelamento (02/12/2026)
+do $$
+declare r jsonb;
+begin
+  r := public.get_public_settings();
+  assert (r->>'cancelRefundHours')::int = 24 and not (r ? 'pixKey') and r::text not like '%pix%', 'configurações públicas sem chave Pix';
+  assert r->>'whatsapp' = '11932191997' and r->>'instagram' = 'gk.midias', 'contato inicial';
+  assert (select count(*) from public.catalog_items where slug in ('video-do-jogo','melhores-momentos','dvd-empresarios')) = 3, 'catálogo inicial';
+  assert (select terms_version is not null and terms_accepted_at is not null from public.orders where code like 'GK-%' and code <> 'GK-TESTE2' order by created_at limit 1), 'aceite gravado no pedido';
+  raise notice 'ok 15a: catálogo inicial, contato e aceite dos termos gravado';
+end $$;
+
+-- pedido novo, 30 dias à frente, aprovado
+set role anon;
+create temp table t15 (code text, tok text);
+grant all on t15 to anon, authenticated;
+do $$
+declare r jsonb;
+begin
+  r := public.create_booking_request(jsonb_build_object(
+    'date', (now() at time zone 'America/Sao_Paulo')::date + 30, 'format', 'package', 'athletes', 1,
+    'game', jsonb_build_object('sport','Futsal','startTime','15:00','category','Sub-11','team','Time Pix','championship','Copa Pix','venueName','Ginásio','address','Rua do Pix, 10 - Cidade'),
+    'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'video-do-jogo'), 'quantity', 1, 'athletes', 1,
+              'addonIds', jsonb_build_array((select id from public.catalog_items where slug = 'camera-profissional')))),
+    'contact', jsonb_build_object('name','Cliente Pix','whatsapp','11900000099'), 'acceptTerms', true));
+  insert into t15 values (r->>'code', r->>'token');
+  assert (r->'quote'->>'itemsSubtotal')::int = 10000, 'vídeo do jogo futsal com câmera = R$ 100';
+  r := public.get_order_payment_info(r->>'code', r->>'token');
+  assert r->'due' = 'null'::jsonb and (r->>'cancellable')::boolean, 'nada a pagar antes da aprovação';
+end $$;
+reset role;
+update public.orders set travel_status = 'ok' where code = (select code from t15);
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform public.approve_order_date((select id from public.orders where code = (select code from t15)), array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
+  perform pg_temp.expect_error(format('select public.cancel_order(%L, %L, %L)', (select id from public.orders where code = (select code from t15)), 'customer', 'cliente desistiu'), 'responsável');
+end $$;
+reset role;
+
+set role anon;
+do $$
+declare r jsonb; c text := (select code from t15); t text := (select tok from t15);
+begin
+  r := public.get_order_payment_info(c, t);
+  assert r->'due'->>'kind' = 'deposit' and (r->'due'->>'amount')::int = 3000 and r->'due'->'pix' = 'null'::jsonb, 'sinal de 30% sem Pix configurado: ' || r::text;
+  perform pg_temp.expect_error(format('select public.get_order_payment_info(%L, %L)', c, 'errado'), 'não encontrado');
+end $$;
+reset role;
+
+update public.settings set pix_key = '+5511999999999', pix_receiver_name = 'GK MIDIAS', pix_city = 'SAO PAULO';
+set role anon;
+do $$
+declare r jsonb := public.get_order_payment_info((select code from t15), (select tok from t15));
+begin
+  assert r->'due'->'pix'->>'key' = '+5511999999999' and r->'due'->'pix'->>'txid' = replace((select code from t15), '-', ''), 'Pix só para quem tem o link';
+  assert r->'due'->>'deadline' is not null, 'prazo da reserva';
+  raise notice 'ok 15b: sinal com Pix direto; dados do Pix só com o link do pedido';
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare o uuid := (select id from public.orders where code = (select code from t15)); r jsonb;
+begin
+  perform public.register_manual_payment(o, 'deposit', 3000, 'Pix conferido no extrato (teste 15)');
+  assert (select status from public.orders where id = o) = 'confirmed', 'sinal confirmado à mão';
+  perform pg_temp.expect_error(format('select public.cancel_order(%L, %L, %L)', o, 'cliente', 'motivo qualquer'), 'quem pediu');
+  perform pg_temp.expect_error(format('select public.cancel_order(%L, %L, %L)', o, 'customer', 'x'), 'motivo');
+  r := public.cancel_order(o, 'customer', 'Cliente desistiu do jogo');
+  assert (r->>'refund')::boolean and (r->>'refundAmount')::int = 3000, 'cancelado com antecedência: sinal devolvido';
+  assert (select status from public.orders where id = o) = 'cancelled' and (select status from public.events where order_id = o) = 'cancelled', 'pedido e agenda liberados';
+  assert (select status from public.payments where order_id = o) = 'refunded', 'pagamento marcado para devolução';
+  assert (select note from public.order_status_history where order_id = o order by id desc limit 1) like '%Devolver R$ 30,00%', 'histórico';
+  perform pg_temp.expect_error(format('select public.cancel_order(%L, %L, %L)', o, 'customer', 'de novo'), 'não pode mais');
+  raise notice 'ok 15c: cancelamento com antecedência devolve o sinal; só o responsável cancela';
+end $$;
+reset role;
+
+-- jogo daqui a 3 horas, sinal pago: cliente cancela fora do prazo; GK cancela outro e devolve
+do $$
+declare o1 uuid; o2 uuid; r jsonb; cust uuid := (select id from public.customers limit 1);
+  st time := ((now() at time zone 'America/Sao_Paulo') + interval '3 hours')::time;
+  dt date := ((now() at time zone 'America/Sao_Paulo') + interval '3 hours')::date;
+begin
+  insert into public.orders (code, access_token_hash, customer_id, status, format, sport, category, team, championship, venue_name, address,
+    event_date, start_time, duration_minutes, travel_status, items_subtotal_cents, travel_cents, total_cents, deposit_cents, balance_cents)
+  values ('GK-PRAZO1', 'x', cust, 'confirmed', 'package', 'Futsal', 'Sub-9', 'Time T', 'Copa', 'Arena', 'Rua', dt, st, 60, 'ok', 10000, 0, 10000, 3000, 7000),
+         ('GK-PRAZO2', 'y', cust, 'confirmed', 'package', 'Futsal', 'Sub-9', 'Time U', 'Copa', 'Arena', 'Rua', dt, st, 60, 'ok', 10000, 0, 10000, 3000, 7000);
+  select id into o1 from public.orders where code = 'GK-PRAZO1';
+  select id into o2 from public.orders where code = 'GK-PRAZO2';
+  insert into public.payments (order_id, kind, amount_cents, status, provider, confirmed_at)
+  values (o1, 'deposit', 3000, 'confirmed', 'manual', now()), (o2, 'deposit', 3000, 'confirmed', 'manual', now());
+  perform set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', true);
+  set local role authenticated;
+  r := public.cancel_order(o1, 'customer', 'Cliente desistiu em cima da hora');
+  assert not (r->>'refund')::boolean and (r->>'retained')::int = 3000, 'fora do prazo: sinal fica com a GK';
+  assert (select status from public.payments where order_id = o1) = 'confirmed', 'pagamento mantido';
+  r := public.cancel_order(o2, 'gk', 'Chuva forte, jogo adiado pela GK');
+  assert (r->>'refund')::boolean, 'cancelamento pela GK sempre devolve';
+  raise notice 'ok 15d: fora do prazo o sinal fica; cancelamento pela GK devolve';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 16. configurações e novo link do pedido
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare n int; novo text; o public.orders;
+begin
+  update public.settings set pix_key = 'chave-do-operador';
+  get diagnostics n = row_count; assert n = 0, 'operador não troca a chave Pix';
+  assert (select pix_key from public.settings) = '+5511999999999', 'chave intacta';
+  select * into o from public.orders where code = (select code from t15);
+  novo := public.reissue_order_link(o.id);
+  assert length(novo) = 48, 'novo link';
+  perform public.get_order_for_customer(o.code, novo);
+  perform pg_temp.expect_error(format('select public.get_order_for_customer(%L, %L)', o.code, (select tok from t15)), 'não encontrado');
+  raise notice 'ok 16a: só o responsável altera configurações; novo link substitui o antigo';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare n int;
+begin
+  update public.settings set cancel_refund_hours = 48;
+  get diagnostics n = row_count; assert n = 1, 'responsável altera';
+  update public.settings set cancel_refund_hours = 24;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  perform pg_temp.expect_error($q$select public.reissue_order_link(gen_random_uuid())$q$, 'permission denied');
+  perform pg_temp.expect_error($q$select public.cancel_order(gen_random_uuid(), 'gk', 'teste de permissão')$q$, 'permission denied');
+  raise notice 'ok 16b: visitante não gera link nem cancela';
 end $$;
 reset role;

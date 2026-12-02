@@ -65,6 +65,14 @@ Para ver o layout antes de ter fotos: `VITE_PREVIEW_FRAMES=true pnpm dev:site` m
 
 > Atenção: no Supabase, toda função nova nasce executável pelo público. Em migrações futuras, sempre `revoke execute ... from anon, authenticated` e libere só o necessário (veja `20261201000004_security.sql`).
 
+## Pagamento por Pix direto
+
+O cliente paga o sinal (30%) e o saldo (70%, no dia do jogo) com o Pix copia e cola da página do pedido, gerado no navegador com a chave da GK, o valor e o código do pedido (`packages/core/src/pix.ts`). A chave fica em GK Admin → Configurações e só é enviada a quem tem o link do pedido. A GK confere o extrato e confirma em GK Admin → Pedidos. As funções `payment-create` e `payment-webhook` (Mercado Pago) continuam no projeto, sem uso.
+
+## Páginas legais
+
+`/termos`, `/pagamentos`, `/privacidade` e `/cookies`, com aviso de cookies e aceite obrigatório no agendamento (a versão aceita fica no pedido). O site não usa cookies de rastreamento.
+
 ## GK Admin: eventos e fotos
 
 - **Eventos:** criar, editar, publicar, tirar do ar e excluir. O endereço da página é sugerido a partir do título e da data.

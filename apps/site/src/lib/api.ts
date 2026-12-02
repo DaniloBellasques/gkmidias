@@ -24,6 +24,11 @@ export interface PublicSettings {
   email: string | null;
   banlekUrl: string | null;
   minLeadDays: number;
+  cancelRefundHours?: number;
+  legalName?: string | null;
+  legalDocument?: string | null;
+  termsVersion?: string;
+  depositPercent?: number;
 }
 
 export interface MediaAsset {
@@ -174,6 +179,23 @@ export async function getOrder(code: string, token: string): Promise<Result<Reco
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("get_order_for_customer", { order_code: code, token });
   return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };
+}
+
+export interface PaymentInfo {
+  refundHours: number;
+  refundUntil: string;
+  cancellable: boolean;
+  due: null | {
+    kind: "deposit" | "balance";
+    amount: number;
+    deadline: string | null;
+    pix: null | { key: string; name: string; city: string; txid: string };
+  };
+}
+export async function getPaymentInfo(code: string, token: string): Promise<Result<PaymentInfo>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("get_order_payment_info", { order_code: code, token });
+  return error ? fail(error.message) : { ok: true, data: data as PaymentInfo };
 }
 
 export async function getActiveTerm(): Promise<Result<{ id: string; version: string; title: string; body_markdown: string } | null>> {

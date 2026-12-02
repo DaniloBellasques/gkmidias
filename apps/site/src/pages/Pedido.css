@@ -95,3 +95,25 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.pay .btn-ghost {
+  justify-self: start;
+}
+.policy {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--mist);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+}
+.policy p {
+  margin: 0;
+}
+.policy a:not(.btn) {
+  color: var(--gold-light);
+}
+.policy .btn {
+  justify-self: start;
+}

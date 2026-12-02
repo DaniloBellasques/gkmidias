@@ -161,7 +161,7 @@
 }
 .foot-inner {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr));
   gap: 40px;
 }
 .foot-brand {
@@ -202,6 +202,9 @@
   color: var(--mist);
   font-size: var(--t-sm);
   max-width: none;
+}
+.foot-legal a {
+  color: var(--gold-light);
 }
 @media (max-width: 760px) {
   .foot-inner {

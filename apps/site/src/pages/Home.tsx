@@ -172,7 +172,7 @@ function Services({ catalog, images, wa, first }: { catalog: CatalogItem[] | nul
   const portraitRef = useRef<HTMLDivElement>(null);
   useParallax(portraitRef, 30);
   const rows = catalog && catalog.length
-    ? catalog.map((c) => ({ slug: c.slug, name: c.name, description: c.description ?? "", price: priceLabel(c), iphone: c.iphone_option }))
+    ? catalog.map((c) => ({ slug: c.slug, name: c.name, description: c.description ?? "", price: c.unit_cents > 0 ? `A partir de ${priceLabel(c)}` : "Sob orçamento", iphone: c.iphone_option }))
     : SERVICE_FALLBACK.map((s) => ({ ...s, price: null as string | null, iphone: false }));
 
   // como na referência: primeira coluna começa no topo, a segunda começa uma célula abaixo
@@ -208,7 +208,7 @@ function Services({ catalog, images, wa, first }: { catalog: CatalogItem[] | nul
               <span className="offer-num score" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <h3 className="offer-name">{r.name}</h3>
               <p className="t-body">{r.description}{r.iphone && " Também com captação em iPhone."}</p>
-              <span className="offer-price t-caption">{r.price ? `A partir de ${r.price}` : "Valor calculado no agendamento"}</span>
+              <span className="offer-price t-caption">{r.price ?? "Valor calculado no agendamento"}</span>
             </Link>
           </li>
         ))}

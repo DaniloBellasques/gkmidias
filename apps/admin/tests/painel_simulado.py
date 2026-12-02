@@ -18,7 +18,8 @@ _im.save("big1.jpg", quality=95); _im.rotate(90, expand=True).save("big2.jpg", q
 ORIG = os.path.getsize("big1.jpg")
 
 BASE = "http://localhost:5190"
-DB = {"public_events": [], "teams": [], "championships": [], "event_media": [], "media_assets": []}
+DB = {"public_events": [], "teams": [], "championships": [], "event_media": [], "media_assets": [], "orders": [],
+      "staff": [{"id": "s1", "name": "Kaique", "active": True, "role": "owner", "user_id": "aaaaaaaa-0000-4000-8000-000000000002"}]}
 FILES = {}
 LOG = []
 
@@ -33,7 +34,8 @@ def filters(qs):
             if m: out.append((k, m.group(1)))
     return out
 
-def match(row, fl): return all(str(row.get(k)) == v for k, v in fl)
+def _s(x): return str(x).lower() if isinstance(x, bool) else str(x)
+def match(row, fl): return all(_s(row.get(k)) == v for k, v in fl)
 
 def embed(table, row, select):
     r = dict(row)
@@ -120,6 +122,7 @@ def handler(route):
     if req.method == "OPTIONS":
         return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"})
     if path == "/rest/v1/rpc/is_staff": return route.fulfill(content_type="application/json", body="true")
+    if path == "/auth/v1/user": return route.fulfill(content_type="application/json", body=json.dumps(SESSION["user"]))
     m = re.match(r"^/rest/v1/(\w+)$", path)
     if m: return rest(route, req, m.group(1), qs)
     m = re.match(r"^/storage/v1/object/public/media/(.+)$", path)
@@ -163,8 +166,9 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(f"erro JS: {e}"))
     pg.on("console", lambda m: m.type == "error" and print("console:", m.text))
 
-    pg.goto(BASE + "/"); pg.wait_for_selector("text=Nenhum evento cadastrado")
-    ok(pg.url.endswith("/eventos"), "login reconhecido e / vai para /eventos")
+    pg.goto(BASE + "/"); pg.wait_for_url("**/pedidos")
+    ok(True, "login reconhecido e / vai para /pedidos")
+    pg.click(".tabs >> text=Eventos"); pg.wait_for_selector("text=Nenhum evento cadastrado")
     pg.screenshot(path="adm-1-vazio.png")
 
     # validação: sem título

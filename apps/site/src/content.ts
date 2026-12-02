@@ -1,21 +1,21 @@
 /**
  * Textos institucionais. Só entra aqui informação confirmada ou já publicada pela GK.
- * Itens marcados CONFIRMAR vieram do site atual (gk-midias.netlify.app) e precisam do ok do Kaique.
+ * Textos vindos do site anterior (gk-midias.netlify.app) e dos destaques do Instagram; confirmados pelo Danilo em 02/12/2026.
  */
 export const content = {
-  // CONFIRMAR: frase do site atual
+  // frase do site anterior (confirmada)
   tagline: "Fotografia e produção audiovisual para quem vive o esporte.",
   heroFallbackHeadline: "Cada jogo merece ser lembrado.",
   about: {
     title: "Quem está atrás da câmera",
-    // CONFIRMAR: modalidades citadas no site atual
+    // modalidades citadas no site anterior (confirmadas)
     body: [
       "A GK Mídias fotografa e filma jogos de futebol, futsal e beach tennis para atletas, famílias, clubes e campeonatos.",
       "À frente estão Kaique e Ana Clara, que cobrem o jogo do aquecimento à comemoração e entregam o material editado.",
     ],
     // da bio do Instagram @gk.midias
     gamesCovered: "+200",
-    // nomes dos destaques do Instagram — CONFIRMAR se podem ser citados como clientes/coberturas
+    // destaques do Instagram: citação confirmada em 02/12/2026
     highlights: ["Copinha", "Palmeiras", "Água Santa", "São Caetano", "Audax"],
   },
   /** Fallback do hero quando ainda não há fotos cadastradas no painel. */

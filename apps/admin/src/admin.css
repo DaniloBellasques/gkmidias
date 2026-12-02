@@ -154,3 +154,28 @@ legend { font-weight: 800; padding: 0 6px; margin-left: -6px; }
   .registry { grid-template-columns: 1fr; }
   .reg-form { position: static; grid-template-columns: 1fr; order: -1; }
 }
+
+/* ---------- pedidos ---------- */
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; gap: 12px; align-content: start; }
+.card.action { border-left: 3px solid var(--gold); }
+.card > input { width: 100%; }
+.card .btn, .card .btn-quiet { justify-self: start; }
+.dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.dl dt { color: var(--muted); font-size: .85rem; }
+.dl dd { margin: 0; }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lines li { display: flex; justify-content: space-between; gap: 12px; }
+.lines li.is-addon { padding-left: 14px; }
+.lines li.total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 800; }
+.checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px 20px; background: none; grid-template-columns: none; }
+.checks legend { font-weight: 600; font-size: .88rem; margin-bottom: 8px; }
+.history { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.history p { margin: 4px 0 0; }
+@media (max-width: 860px) { .detail-grid { grid-template-columns: 1fr; } .dl { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .tabs { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; width: calc(100% + 32px); }
+  .tabs a { white-space: nowrap; }
+  .topbar-end { margin-left: auto; }
+  .rebuild-msg { max-width: 100%; }
+}

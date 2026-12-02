@@ -1,3 +1,4 @@
+import { Cookies, Pagamentos, Privacidade, Termos } from "./pages/Legal";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider, ScrollRestoration, Outlet } from "react-router";
@@ -30,6 +31,10 @@ const router = createBrowserRouter([
           { path: "/", element: <Home /> },
           { path: "/agendar", element: <Agendar /> },
           { path: "/autorizacao", element: <Autorizacao /> },
+          { path: "/privacidade", element: <Privacidade /> },
+          { path: "/termos", element: <Termos /> },
+          { path: "/pagamentos", element: <Pagamentos /> },
+          { path: "/cookies", element: <Cookies /> },
           { path: "/pedido/:code", element: <Pedido /> },
           { path: "/eventos", element: <Eventos /> },
           { path: "/eventos/:slug", element: <Evento /> },

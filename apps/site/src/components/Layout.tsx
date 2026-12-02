@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { waLink } from "@gk/core";
 import { getSettings, type PublicSettings } from "../lib/api";
+import { CookieNotice } from "./CookieNotice";
 import "./Layout.css";
 
 export function useSettings() {
@@ -94,11 +95,20 @@ export function Layout() {
             {settings?.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}
           </div>
           )}
+          <nav className="foot-col" aria-label="Documentos legais">
+            <p className="t-caption">Legal</p>
+            <Link to="/termos">Termos de serviço</Link>
+            <Link to="/pagamentos">Pagamentos e cancelamento</Link>
+            <Link to="/privacidade">Política de privacidade</Link>
+            <Link to="/cookies">Política de cookies</Link>
+          </nav>
           <p className="foot-legal">
-            Seus dados são usados só para agendamentos e autorizações. Para acesso, correção ou exclusão, fale com a GK pelo WhatsApp.
+            Seus dados são usados só para agendamentos, pagamentos e autorizações, conforme a LGPD. Para acesso, correção ou exclusão,
+            veja a <Link to="/privacidade">Política de privacidade</Link>.
           </p>
         </div>
       </footer>
+      <CookieNotice />
     </>
   );
 }

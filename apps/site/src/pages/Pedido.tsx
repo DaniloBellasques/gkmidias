@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
-import { formatBRL, ORDER_STATUS_LABEL, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, type OrderStatus, type ProductionStage } from "@gk/core";
-import { getOrder } from "../lib/api";
+import { Link, useParams, useSearchParams } from "react-router";
+import { formatBRL, ORDER_STATUS_LABEL, pixPayload, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, waLink, type OrderStatus, type ProductionStage } from "@gk/core";
+import { getOrder, getPaymentInfo, type PaymentInfo } from "../lib/api";
+import { useSettings } from "../components/Layout";
 import "./Agendar.css";
 import "./Pedido.css";
 
@@ -48,9 +49,12 @@ export function Pedido() {
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pay, setPay] = useState<PaymentInfo | null>(null);
+  const settings = useSettings();
 
   const load = () => {
     void getOrder(code, token).then((r) => (r.ok ? setOrder(r.data as unknown as Order) : setError(r.error)));
+    void getPaymentInfo(code, token).then((r) => r.ok && setPay(r.data));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [code, token]);
@@ -98,7 +102,9 @@ export function Pedido() {
             </section>
           )}
 
-          {order.status === "requested" && <p className="notice">A GK está conferindo a agenda. Você recebe a confirmação e o link do sinal pelo WhatsApp.</p>}
+          {!pending && pay?.due && <PixBox code={order.code} due={pay.due} whatsapp={settings?.whatsapp ?? null} />}
+
+          {order.status === "requested" && <p className="notice">A GK está conferindo a agenda. Quando a data for aprovada, o Pix do sinal aparece aqui e você recebe o aviso pelo WhatsApp.</p>}
 
           {stageIdx >= 0 && (
             <section aria-labelledby="prod-title">
@@ -138,8 +144,71 @@ export function Pedido() {
             <div><span>Pago</span><strong className="score">{formatBRL(order.received)}</strong></div>
             <div><span>Em aberto</span><strong className="score">{formatBRL(outstanding)}</strong></div>
           </div>
+          {pay && order.status !== "cancelled" && order.status !== "declined" && order.status !== "completed" && (
+            <div className="policy">
+              <p>
+                <strong>Cancelamento:</strong> pedindo até <time dateTime={pay.refundUntil}>{fmtDateTime(pay.refundUntil)}</time> ({pay.refundHours} horas antes do jogo), o sinal é devolvido.
+                Depois disso, o sinal fica com a GK. <Link to="/pagamentos">Regras completas</Link>
+              </p>
+              {pay.cancellable && settings?.whatsapp && (
+                <a className="btn btn-ghost" href={waLink(settings.whatsapp, `Olá! Quero cancelar o pedido ${order.code}.`)} target="_blank" rel="noopener noreferrer">
+                  Pedir cancelamento
+                </a>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </div>
+  );
+}
+
+const fmtDateTime = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+
+/** Pix direto na chave da GK (copia e cola com valor e código do pedido). A GK confirma pelo extrato. */
+function PixBox({ code, due, whatsapp }: { code: string; due: NonNullable<PaymentInfo["due"]>; whatsapp: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const label = due.kind === "deposit" ? "sinal" : "saldo";
+  let payload: string | null = null;
+  try {
+    payload = due.pix ? pixPayload({ ...due.pix, amountCents: due.amount }) : null;
+  } catch {
+    payload = null;
+  }
+  const proof = `Olá! Paguei o ${label} do pedido ${code} (${formatBRL(due.amount)}). Segue o comprovante.`;
+  return (
+    <section className="pay" aria-labelledby="pix-title">
+      <h2 id="pix-title">Pague o {label} por Pix: {formatBRL(due.amount)}</h2>
+      {due.kind === "deposit" ? (
+        <p className="hint">
+          O sinal de 30% garante a sua data{due.deadline ? <>. Pague até <time dateTime={due.deadline}>{fmtDateTime(due.deadline)}</time>; depois disso a reserva é liberada</> : ""}.
+          O restante é pago no dia do jogo.
+        </p>
+      ) : (
+        <p className="hint">O saldo é pago no dia do jogo, pelo mesmo Pix.</p>
+      )}
+      {payload && due.pix ? (
+        <>
+          <div className="pay-copy">
+            <input className="input" readOnly value={payload} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn btn-primary" onClick={() => void navigator.clipboard.writeText(payload!).then(() => setCopied(true))}>
+              {copied ? "Código copiado" : "Copiar código Pix"}
+            </button>
+          </div>
+          <p className="hint">
+            No app do banco, escolha <strong>Pix copia e cola</strong> e cole o código. O pagamento vai direto para <strong>{due.pix.name}</strong>, com o valor e o código do pedido já preenchidos.
+          </p>
+        </>
+      ) : (
+        <p className="notice">A GK envia os dados do Pix pelo WhatsApp.</p>
+      )}
+      {whatsapp && (
+        <a className="btn btn-ghost" href={waLink(whatsapp, proof)} target="_blank" rel="noopener noreferrer">
+          Enviar comprovante no WhatsApp
+        </a>
+      )}
+      <p className="hint">A confirmação aparece aqui depois que a GK conferir o pagamento.</p>
+    </section>
   );
 }

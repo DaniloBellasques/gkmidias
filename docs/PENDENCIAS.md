@@ -3,20 +3,24 @@
 ## Bloqueiam a publicação
 
 - [ ] Fotos e vídeos reais em alta resolução (hero: 4 a 6 horizontais com no mínimo 2400 px; portfólio: 20 a 40 com modalidade, evento e atleta)
-- [ ] Tabela de preços: cobertura Pacote (por atleta? mínimo?), Avulso (há taxa?), adicionais, duração de cada serviço
+- [x] Tabela de preços: valores do Instagram, os mesmos do GK Studio (02/12/2026). Cobertura avulsa segue combinada pelo WhatsApp
 - [ ] Deslocamento: endereço-base, R$/km, franquia de km, taxa mínima, distância máxima, cidades isentas
-- [ ] Prazo do saldo de 70% e política de cancelamento ou remarcação (o sinal é devolvido?)
+- [x] Saldo de 70% no dia do jogo; sinal devolvido se o cliente cancelar até 24 h antes; a GK cancelando, sempre devolve (02/12/2026)
 - [ ] Texto do termo de autorização revisado por advogado (hoje é rascunho e o sistema impede ativar sem revisão)
-- [ ] Contas: Supabase, Mercado Pago (token + segredo do webhook), OpenRouteService (chave gratuita)
-- [ ] Autorização de imagem das pessoas que aparecem nas fotos do portfólio tiradas do Instagram (há atletas menores); confirmar antes de publicar
-- [ ] Confirmar se pode citar no site os clubes da lista de destaques (Copinha, Palmeiras, Água Santa, São Caetano, Audax)
+- [ ] Contas: Supabase e OpenRouteService (chave gratuita). Mercado Pago não é mais necessário: pagamento por Pix direto
+- [x] Autorização de imagem das fotos do portfólio confirmada pelo Danilo (02/12/2026)
+- [x] Citação dos clubes da lista de destaques confirmada (02/12/2026)
+
+- [ ] Chave Pix, nome e cidade do recebedor no GK Admin → Configurações (o GK Studio antigo usa a chave CPF; recomendo uma chave aleatória)
+- [ ] E-mail de atendimento e, se houver, CNPJ (aparecem nos Termos e na Política de privacidade)
+- [ ] Revisão das páginas legais por um advogado, em especial o direito de arrependimento (art. 49 do CDC) frente à regra das 24 horas e a cláusula de direitos autorais
 
 ## Podem chegar durante o desenvolvimento
 
 - [ ] @ do Instagram, WhatsApp oficial, e-mail e link da Banlek (tabela `settings`)
 - [ ] Lista de esportes e categorias (tabela `sports`)
 - [ ] Logotipo em SVG com versão clara para fundo escuro (o site usa hoje um wordmark tipográfico provisório)
-- [ ] Confirmar textos institucionais marcados com CONFIRMAR em `apps/site/src/content.ts`
+- [x] Textos institucionais confirmados (02/12/2026)
 - [ ] WhatsApp Business Platform: conta verificada e mensagens-modelo aprovadas
 - [ ] Domínio, e com ele `VITE_SITE_URL` nos projetos do site e do Admin na Vercel (prévias de compartilhamento e sitemap)
 - [ ] Deploy Hook da Vercel guardado no segredo `VERCEL_DEPLOY_HOOK_URL` do Supabase (botão "Atualizar prévias do site")
@@ -41,3 +45,11 @@
 10. Eventos, equipes e campeonatos em tabelas novas, publicados pelo GK Admin; cada um com página e endereço próprios.
 11. Páginas pré-renderizadas no build (sem trocar React + Vite); reconstrução por Deploy Hook ao publicar.
 12. Fotos sobem ao site em versão web (máx. 2400 px); sem confirmação de autorização de imagem ficam ocultas.
+
+## Decisões de 02/12/2026
+
+13. Pagamento como na Tranças da Jhenny: Pix direto na chave da GK, com código copia e cola gerado pelo site (valor e código do pedido); a GK confirma pelo extrato no GK Admin. Substitui a decisão 4 (Mercado Pago), cujo código fica no projeto sem uso.
+14. Sinal de 30% para garantir a data; saldo de 70% no dia do jogo.
+15. Cancelamento pelo cliente até 24 h antes do jogo: sinal devolvido por Pix em até 7 dias; depois disso o sinal fica com a GK. Cancelamento pela GK: sempre devolve. Prazo ajustável no Admin.
+16. Agendar exige aceite dos Termos, de Pagamentos e cancelamento e da Política de privacidade; a versão aceita fica gravada no pedido.
+17. Configurações (inclusive a chave Pix) só podem ser alteradas pelo responsável.
