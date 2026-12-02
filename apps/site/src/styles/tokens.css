@@ -17,7 +17,7 @@
   --line: rgb(174 184 199 / 0.16);
   --line-strong: rgb(174 184 199 / 0.32);
   --chalk: rgb(255 255 255 / 0.5); /* linhas de cal */
-  --danger: #ff9b8a;
+  --danger: #e2c477; /* erros em dourado claro: o briefing proíbe vermelho; o texto e o aria-invalid dizem o que houve */
 
   /* ---------- tipo ---------- */
   --font-display: "Archivo Variable", system-ui, sans-serif;

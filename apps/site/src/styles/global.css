@@ -334,6 +334,7 @@ h4 {
 .error {
   color: var(--danger);
   font-size: var(--t-sm);
+  font-weight: 600;
 }
 .notice {
   padding: 14px 16px;

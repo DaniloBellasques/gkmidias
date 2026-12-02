@@ -551,8 +551,9 @@ function Calendar({ value, onChange, error }: { value: string | null; onChange: 
           Não foi possível carregar a agenda agora. <button className="linkish" onClick={load}>Tentar de novo</button>
         </p>
       )}
-      <div className="cal-grid" role="grid" aria-label="Escolha a data">
-        {WEEKDAYS.map((w) => <span key={w} className="cal-wd" role="columnheader">{w}</span>)}
+      {/* grupo de botões (não "grid": cada botão já anuncia a data completa e a situação do dia) */}
+      <div className="cal-grid" role="group" aria-label="Escolha a data">
+        {WEEKDAYS.map((w) => <span key={w} className="cal-wd" aria-hidden="true">{w}</span>)}
         {cells.map((d, i) => {
           if (!d) return <span key={`e${i}`} />;
           const key = iso(d);
@@ -562,7 +563,7 @@ function Calendar({ value, onChange, error }: { value: string | null; onChange: 
           return (
             <button
               key={key}
-              role="gridcell"
+              type="button"
               className={`cal-day is-${st} ${selected ? "is-selected" : ""}`}
               disabled={st === "full"}
               aria-pressed={selected}

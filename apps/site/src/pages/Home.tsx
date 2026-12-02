@@ -104,7 +104,8 @@ export function Home() {
           </div>
           <p className="t-body">Cortes verticais, feitos para o celular de quem estava em campo.</p>
         </div>
-        <ul className="film" aria-label="Vídeos e fotos em destaque">
+        {/* tabIndex: a faixa rola na horizontal e precisa ser alcançável pelo teclado (setas) */}
+        <ul className="film" aria-label="Vídeos e fotos em destaque" tabIndex={0}>
           {(highlights.length ? highlights : Array.from({ length: 6 }, () => null)).map((m, i) => (
             <li key={m?.id ?? i} className="film-item reveal-up" style={{ ["--d" as string]: `${i * 70}ms` }}>
               <div className="film-media">

@@ -49,8 +49,8 @@
 .term blockquote {
   margin: 0;
   padding: 10px 14px;
-  background: #fff3cd;
-  border-left: 3px solid #b88400;
+  background: #faf3e3;
+  border-left: 3px solid var(--gold);
 }
 .check {
   display: grid;
