@@ -1,7 +1,7 @@
 FOTOS OFICIAIS DA GK — como usar
 
 1. Copie as fotos (JPG ou WebP, até ~600 KB cada) para esta pasta.
-2. Edite fotos.json. Exemplo:
+2. Edite apps/site/src/lib/fotos.json (a lista de fotos) e rode python3 apps/site/scripts/fotos.py. Exemplo:
 
 {
   "hero": [

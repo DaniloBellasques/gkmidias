@@ -7,6 +7,7 @@ import { Registry, TEAM_CONFIG, CHAMP_CONFIG } from "./Registry";
 import { Orders } from "./Orders";
 import { OrderDetail } from "./OrderDetail";
 import { Settings } from "./Settings";
+import { Content } from "./Content";
 
 /** Papel de quem está logado (owner = responsável). Ações sensíveis também são barradas no banco. */
 const RoleContext = createContext<string | null>(null);
@@ -29,6 +30,7 @@ export function Panel({ email }: { email: string }) {
           { path: "/pedidos", element: <Orders /> },
           { path: "/pedidos/:id", element: <OrderDetailRoute /> },
           { path: "/configuracoes", element: <Settings /> },
+          { path: "/conteudo", element: <Content /> },
           { path: "/eventos", element: <Events /> },
           { path: "/eventos/novo", element: <EventFormRoute /> },
           { path: "/eventos/:id", element: <EventFormRoute /> },
@@ -67,6 +69,7 @@ function Layout({ email }: { email: string }) {
           <NavLink to="/eventos">Eventos</NavLink>
           <NavLink to="/equipes">Equipes</NavLink>
           <NavLink to="/campeonatos">Campeonatos</NavLink>
+          <NavLink to="/conteudo">Conteúdo do site</NavLink>
           <NavLink to="/configuracoes">Configurações</NavLink>
         </nav>
         <div className="topbar-end">

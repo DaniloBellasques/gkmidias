@@ -59,6 +59,10 @@ export function Agendar() {
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [athletes, setAthletes] = useState<number>(0);
+  // partidas no mesmo dia e local: multiplicam o serviço principal e os adicionais (calculado no servidor)
+  const [matches, setMatches] = useState<number>(1);
+  const [roster, setRoster] = useState<{ name: string; jersey: string }[]>([]);
+  const [cep, setCep] = useState({ value: "", number: "", status: "" as "" | "loading" | "ok" | "notfound" | "error" });
   const [contact, setContact] = useState({ name: "", whatsapp: "", email: "", notes: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [travel, setTravel] = useState<TravelQuoteResponse | null>(null);
@@ -92,10 +96,28 @@ export function Agendar() {
 
   const cart: CartLine[] = useMemo(() => {
     const lines: CartLine[] = [];
-    if (main) lines.push({ itemId: main.id, quantity: 1, athletes: athletes || undefined, addonIds });
+    if (main) lines.push({ itemId: main.id, quantity: matches, athletes: athletes || undefined, addonIds });
     for (const [id, qty] of Object.entries(extras)) if (qty > 0) lines.push({ itemId: id, quantity: qty });
     return lines;
-  }, [main, athletes, addonIds, extras]);
+  }, [main, matches, athletes, addonIds, extras]);
+
+  /** Consulta pública do ViaCEP: só o CEP sai do navegador. O endereço continua editável. */
+  async function lookupCep(digits: string, number: string) {
+    setCep((c) => ({ ...c, status: "loading" }));
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const d = (await r.json()) as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
+      if (!r.ok || d.erro) return setCep((c) => ({ ...c, status: "notfound" }));
+      const street = [d.logradouro, number.trim()].filter(Boolean).join(", ");
+      const addr = `${street}${d.bairro ? ` - ${d.bairro}` : ""}, ${d.localidade}/${d.uf}, CEP ${digits.slice(0, 5)}-${digits.slice(5)}`;
+      setGame((g) => ({ ...g, address: addr }));
+      setTravel(null);
+      setCep((c) => ({ ...c, status: "ok" }));
+      if (number.trim()) void calcTravel(addr);
+    } catch {
+      setCep((c) => ({ ...c, status: "error" }));
+    }
+  }
 
   // orçamento sempre calculado no servidor
   useEffect(() => {
@@ -114,10 +136,10 @@ export function Agendar() {
     return () => clearTimeout(t);
   }, [cart, travel?.travelQuoteId, needsAthletes, athletes]);
 
-  const calcTravel = async () => {
-    if (game.address.trim().length < 8) return;
+  const calcTravel = async (addr: string = game.address) => {
+    if (addr.trim().length < 8) return;
     setTravelLoading(true);
-    const r = await quoteTravel(game.address.trim());
+    const r = await quoteTravel(addr.trim());
     setTravel(r.ok ? r.data : { status: "pending", reason: r.error });
     setTravelLoading(false);
   };
@@ -141,6 +163,8 @@ export function Agendar() {
       else if (cart.length === 0) e.main = "Escolha ao menos um serviço";
     }
     if (s === 3 && needsAthletes && athletes < 1) e.athletes = "Informe quantos atletas entram no pacote";
+    if (s === 3 && roster.some((r) => r.name.trim() && (r.name.trim().length < 2 || !/^[0-9A-Za-z]{0,4}$/.test(r.jersey.trim()))))
+      e.roster = "Confira os atletas: nome com pelo menos 2 letras e camisa com até 4 números ou letras";
     if (s === 4) {
       if (contact.name.trim().length < 3) e.name = "Informe seu nome";
       const d = contact.whatsapp.replace(/\D/g, "");
@@ -175,6 +199,7 @@ export function Agendar() {
       cart,
       contact,
       acceptTerms: accepted,
+      roster: roster.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), jersey: r.jersey.trim() })),
     });
     setSending(false);
     if (r.ok) setDone({ code: r.data.code, token: r.data.token });
@@ -278,12 +303,38 @@ export function Agendar() {
               <Field label="Local do jogo" error={errors.venueName} hint="Nome do ginásio, arena ou campo">
                 <input className="input" value={game.venueName} onChange={(e) => setGame({ ...game, venueName: e.target.value })} aria-invalid={!!errors.venueName} />
               </Field>
+              <div className="cep-row">
+                <Field label="CEP do local" hint={cep.status === "notfound" ? "CEP não encontrado. Preencha o endereço abaixo." : cep.status === "error" ? "Não foi possível consultar o CEP agora. Preencha o endereço abaixo." : "Preenche o endereço automaticamente"}>
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    placeholder="00000-000"
+                    value={cep.value}
+                    onChange={(e) => {
+                      const d = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      setCep((c) => ({ ...c, value: d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d, status: "" }));
+                      if (d.length === 8) void lookupCep(d, cep.number);
+                    }}
+                  />
+                </Field>
+                <Field label="Número">
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    value={cep.number}
+                    onChange={(e) => setCep((c) => ({ ...c, number: e.target.value.slice(0, 10) }))}
+                    onBlur={() => cep.value.replace(/\D/g, "").length === 8 && void lookupCep(cep.value.replace(/\D/g, ""), cep.number)}
+                  />
+                </Field>
+              </div>
+              {cep.status === "loading" && <p className="hint">Consultando o CEP…</p>}
               <Field label="Endereço do local" error={errors.address} hint="Rua, número, bairro e cidade — usado para calcular o deslocamento">
                 <input
                   className="input"
                   value={game.address}
                   onChange={(e) => { setGame({ ...game, address: e.target.value }); setTravel(null); }}
-                  onBlur={() => void calcTravel()}
+                  onBlur={() => void calcTravel(game.address)}
                   aria-invalid={!!errors.address}
                   autoComplete="street-address"
                 />
@@ -322,6 +373,11 @@ export function Agendar() {
                   ))}
                   {errors.main && <p className="error">{errors.main}</p>}
                 </fieldset>
+              )}
+              {main && (
+                <Field label="Quantas partidas?" hint="No mesmo dia e local. O valor e a duração acompanham a quantidade.">
+                  <Stepper label="Quantidade de partidas" value={matches} onChange={(v) => setMatches(Math.max(1, v))} min={1} max={10} />
+                </Field>
               )}
               {format === "single" && mains.length === 0 && catalog.items.length > 0 && (
                 <p className="notice">A cobertura avulsa é combinada direto com a GK. {settings?.whatsapp ? "Chame no WhatsApp para saber o valor." : ""}</p>
@@ -374,6 +430,23 @@ export function Agendar() {
               ) : (
                 <p className="lead">No formato avulso não é preciso informar atletas: cada pessoa compra as próprias fotos na Banlek.</p>
               )}
+              <fieldset className="roster">
+                <legend>Atletas e número da camisa (opcional)</legend>
+                <p className="hint">Ajuda a GK a encontrar cada atleta nas fotos e no vídeo.</p>
+                {roster.map((r, i) => (
+                  <div key={i} className="roster-row">
+                    <input className="input" aria-label={`Nome do atleta ${i + 1}`} placeholder="Nome do atleta" maxLength={80} value={r.name}
+                      onChange={(e) => setRoster((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    <input className="input roster-jersey" aria-label={`Número da camisa do atleta ${i + 1}`} placeholder="Nº" inputMode="numeric" maxLength={4} value={r.jersey}
+                      onChange={(e) => setRoster((l) => l.map((x, j) => (j === i ? { ...x, jersey: e.target.value.replace(/[^0-9A-Za-z]/g, "") } : x)))} />
+                    <button type="button" className="roster-del" aria-label={`Remover atleta ${i + 1}`} onClick={() => setRoster((l) => l.filter((_, j) => j !== i))}>×</button>
+                  </div>
+                ))}
+                {roster.length < 30 && (
+                  <button type="button" className="btn btn-ghost roster-add" onClick={() => setRoster((l) => [...l, { name: "", jersey: "" }])}>Adicionar atleta</button>
+                )}
+                {errors.roster && <p className="error">{errors.roster}</p>}
+              </fieldset>
               <p className="hint">
                 Atletas menores de idade precisam da <Link to="/autorizacao">autorização de imagem</Link> assinada por um responsável.
               </p>
@@ -452,16 +525,16 @@ function Field({ label, error, hint, children }: { label: string; error?: string
   );
 }
 
-function Stepper({ value, onChange, max, label, big }: { value: number; onChange: (v: number) => void; max: number; label: string; big?: boolean }) {
+function Stepper({ value, onChange, max, min = 0, label, big }: { value: number; onChange: (v: number) => void; max: number; min?: number; label: string; big?: boolean }) {
   return (
     <div className={`stepper ${big ? "is-big" : ""}`}>
-      <button type="button" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Diminuir ${label}`} disabled={value <= 0}>−</button>
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} aria-label={`Diminuir ${label}`} disabled={value <= min}>−</button>
       <input
         className="score"
         inputMode="numeric"
         aria-label={label}
         value={value}
-        onChange={(e) => onChange(Math.min(max, Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0)))}
+        onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value.replace(/\D/g, "")) || min)))}
       />
       <button type="button" onClick={() => onChange(Math.min(max, value + 1))} aria-label={`Aumentar ${label}`} disabled={value >= max}>+</button>
     </div>

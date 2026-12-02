@@ -1,0 +1,33 @@
+# GK Studio (painel da equipe) — https://gk-midias-studio.netlify.app
+# No Netlify: Base directory = apps/admin · Package directory = apps/admin.
+# Variáveis: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY e VITE_SITE_URL (endereço do site, para os links).
+# A chave service_role NUNCA vai para o Netlify: o painel usa só o login da equipe + RLS.
+[build]
+  command = "pnpm --filter @gk/admin build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_SITE_URL = "https://gk-midias.netlify.app"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://gk-midias.netlify.app; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "same-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

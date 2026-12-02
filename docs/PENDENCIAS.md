@@ -2,12 +2,16 @@
 
 ## Bloqueiam a publicação
 
-- [ ] Fotos e vídeos reais em alta resolução (hero: 4 a 6 horizontais com no mínimo 2400 px; portfólio: 20 a 40 com modalidade, evento e atleta)
+- [ ] Originais em alta resolução das fotos do portfólio. Hoje estão abaixo de 1280 px e aparecem pequenas: `jogo-goleiro`, `jogo-futsal`, `jogo-beach-tennis` (448 px), `jogo-premiacao` (448 px), `arte-parceria` (597 px), as sete `ig-*` (480 a 518 px, baixadas do Instagram) e as artes `arte-santos-sao-paulo` e `arte-palmeiras-vasco` (1080 px). As versões "grandes" dessas fotos que estavam no site v5 eram ampliações artificiais e não foram usadas. As fotos de estúdio (Kaique e Ana Clara) estão em 1706 px ou mais.
 - [x] Tabela de preços: valores do Instagram, os mesmos do GK Studio (02/12/2026). Cobertura avulsa segue combinada pelo WhatsApp
 - [ ] Deslocamento: endereço-base, R$/km, franquia de km, taxa mínima, distância máxima, cidades isentas
 - [x] Saldo de 70% no dia do jogo; sinal devolvido se o cliente cancelar até 24 h antes; a GK cancelando, sempre devolve (02/12/2026)
 - [ ] Texto do termo de autorização revisado por advogado (hoje é rascunho e o sistema impede ativar sem revisão)
-- [ ] Contas: Supabase e OpenRouteService (chave gratuita). Mercado Pago não é mais necessário: pagamento por Pix direto
+- [x] Supabase: projeto GK-MIDIAS-PROD em São Paulo, migrações aplicadas (02/12/2026)
+- [ ] Supabase: desligar cadastro aberto, URLs do Auth, convidar Kaique e Ana Clara, cadastrar na equipe, segredos das Edge Functions (ver PUBLICACAO-NETLIFY.md)
+- [ ] OpenRouteService (chave gratuita) e endereço-base. Mercado Pago não é mais necessário: pagamento por Pix direto
+- [ ] Confirmar que os dados do banco antigo são só de teste e podem ficar fora da migração (ver MIGRACAO-E-ROLLBACK.md)
+- [ ] Aprovação final antes de publicar no Netlify
 - [x] Autorização de imagem das fotos do portfólio confirmada pelo Danilo (02/12/2026)
 - [x] Citação dos clubes da lista de destaques confirmada (02/12/2026)
 
@@ -22,9 +26,10 @@
 - [ ] Logotipo em SVG com versão clara para fundo escuro (o site usa hoje um wordmark tipográfico provisório)
 - [x] Textos institucionais confirmados (02/12/2026)
 - [ ] WhatsApp Business Platform: conta verificada e mensagens-modelo aprovadas
-- [ ] Domínio, e com ele `VITE_SITE_URL` nos projetos do site e do Admin na Vercel (prévias de compartilhamento e sitemap)
-- [ ] Deploy Hook da Vercel guardado no segredo `VERCEL_DEPLOY_HOOK_URL` do Supabase (botão "Atualizar prévias do site")
-- [ ] Trocar a foto ilustrativa do estádio (faixa da página inicial e imagem padrão de compartilhamento) por uma foto real da GK
+- [ ] Domínio próprio (opcional): hoje `VITE_SITE_URL` é https://gk-midias.netlify.app, no `netlify.toml`
+- [ ] Build Hook do Netlify guardado no segredo `SITE_BUILD_HOOK_URL` do Supabase (botão "Atualizar prévias do site")
+- [ ] Trocar a foto ilustrativa do estádio (fundo padrão das faixas das páginas internas e imagem de compartilhamento) por uma foto real da GK
+- [ ] QR code do Pix na página do pedido: hoje só o copia e cola (a biblioteca de QR não pôde ser instalada neste ambiente)
 - [ ] Código das outras versões publicadas (gk-midias.netlify.app, gk-midia.netlify.app, GK Studio), se houver algo aprovado nelas que precise entrar aqui
 - [ ] Vídeo de referência mencionado no primeiro briefing
 
@@ -34,7 +39,7 @@
 2. Orçamento automático aparece no site, marcado como sujeito à confirmação.
 3. ~~Base azul-marinho e grafite; verde-limão só em estado ativo.~~ Substituída em 01/12/2026: azul profundo + dourado (ver abaixo).
 4. Pix dinâmico via Mercado Pago com webhook.
-5. Hospedagem na Vercel.
+5. ~~Hospedagem na Vercel.~~ Substituída em 02/12/2026: Netlify, mantendo os endereços atuais.
 6. Fotos avulsas na Banlek, por link do álbum em cada evento.
 7. Wordmark no menu e no hero; mascote na seção Sobre e no favicon.
 
@@ -53,3 +58,10 @@
 15. Cancelamento pelo cliente até 24 h antes do jogo: sinal devolvido por Pix em até 7 dias; depois disso o sinal fica com a GK. Cancelamento pela GK: sempre devolve. Prazo ajustável no Admin.
 16. Agendar exige aceite dos Termos, de Pagamentos e cancelamento e da Política de privacidade; a versão aceita fica gravada no pedido.
 17. Configurações (inclusive a chave Pix) só podem ser alteradas pelo responsável.
+
+## Decisões do briefing "Redesign premium, banco de dados e integração GK Studio" (02/12/2026)
+
+18. Banco novo GK-MIDIAS-PROD em São Paulo, plano gratuito, o mesmo para site e Studio. O antigo fica intacto.
+19. Publicação no Netlify, nos endereços atuais, só depois da aprovação final.
+20. Equipe na página inicial: Kaique (fundador, fotografia e vídeo) e Ana Clara (equipe GK Mídias), sem cargos inventados; textos, fotos e equipe editáveis no Studio.
+21. Agendamento com número de partidas (1 a 10) e atletas com número da camisa.

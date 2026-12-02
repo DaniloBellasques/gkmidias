@@ -61,7 +61,7 @@ export function Layout() {
               </a>
             )}
             <NavLink to="/agendar" className="btn btn-primary nav-cta">
-              Agendar jogo
+              Solicitar orçamento
             </NavLink>
           </nav>
         </div>
@@ -81,7 +81,7 @@ export function Layout() {
             <a href="/#portfolio">Portfólio</a>
             <a href="/#servicos">Serviços</a>
             <a href="/#sobre">Sobre</a>
-            <Link to="/agendar">Agendar jogo</Link>
+            <Link to="/agendar">Solicitar orçamento</Link>
             <Link to="/autorizacao">Autorização de imagem</Link>
             {banlek && <a href={banlek} target="_blank" rel="noopener noreferrer">Fotos avulsas</a>}
           </nav>

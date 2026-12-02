@@ -1,3 +1,8 @@
+-- Como no Supabase: extensões ficam no esquema "extensions" (pgcrypto já vem instalada lá)
+create schema extensions;
+create extension pgcrypto schema extensions;
+grant usage on schema extensions to public;
+
 -- Simula o mínimo do Supabase para testar as migrações num Postgres comum.
 -- NÃO aplicar em produção (o Supabase já fornece tudo isto).
 create role anon nologin;
@@ -33,3 +38,7 @@ create table storage.objects (
 alter table storage.objects enable row level security;
 grant all on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
+
+-- papel usado pelo PostgREST do Supabase para atender o site (session_user das requisições da API)
+create role authenticator noinherit login;
+grant anon, authenticated, service_role to authenticator;

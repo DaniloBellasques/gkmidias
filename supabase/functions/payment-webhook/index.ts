@@ -1,7 +1,7 @@
 // Webhook do Mercado Pago. Valida a assinatura (x-signature), consulta o pagamento
 // na API do provedor e só então confirma no banco (função idempotente).
 // Manifesto da assinatura conforme documentação oficial: id:[data.id];request-id:[x-request-id];ts:[ts];
-import { adminClient, env, json } from "../_shared/http.ts";
+import { adminClient, env, json, serve } from "../_shared/http.ts";
 
 async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -16,7 +16,7 @@ function safeEqual(a: string, b: string): boolean {
   return r === 0;
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
   const secret = env("MERCADOPAGO_WEBHOOK_SECRET");
   const token = env("MERCADOPAGO_ACCESS_TOKEN");

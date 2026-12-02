@@ -1,6 +1,6 @@
 // Gera cobrança Pix (sinal ou saldo) no Mercado Pago. Chamada pelo GK Admin (equipe).
 // O pagamento só vira "confirmado" pelo webhook — nunca aqui.
-import { adminClient, cors, env, json, requireStaff } from "../_shared/http.ts";
+import { adminClient, cors, env, json, requireStaff, serve } from "../_shared/http.ts";
 
 const MP = "https://api.mercadopago.com";
 
@@ -10,7 +10,7 @@ function mpDate(d: Date): string {
   return local.toISOString().replace("Z", "-03:00");
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const staff = await requireStaff(req);
   if (!staff.ok) return staff.res;

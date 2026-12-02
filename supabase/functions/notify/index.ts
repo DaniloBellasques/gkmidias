@@ -2,7 +2,7 @@
 // usando mensagens-modelo APROVADAS. Sem credenciais → marca como "skipped"
 // (a equipe continua usando os links wa.me com mensagem pronta no GK Admin).
 // Agendar a cada minuto via Supabase Cron, ou chamar após cada ação.
-import { adminClient, env, json } from "../_shared/http.ts";
+import { adminClient, env, json, serve } from "../_shared/http.ts";
 
 // nome do template aprovado na Meta para cada evento (configurável por variável)
 const TEMPLATE_ENV: Record<string, string> = {
@@ -17,7 +17,7 @@ const TEMPLATE_ENV: Record<string, string> = {
   production_delivered: "WA_TPL_DELIVERED",
 };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const cronSecret = env("NOTIFY_CRON_SECRET");
   if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) return json({ error: "Não autorizado" }, 401);
 

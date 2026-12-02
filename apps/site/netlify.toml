@@ -1,0 +1,46 @@
+# Site público da GK Mídias — https://gk-midias.netlify.app
+# No Netlify: Base directory = apps/site · Package directory = apps/site.
+# O Netlify detecta o pnpm (packageManager no package.json da raiz) e instala o monorepo inteiro.
+# Variáveis no painel do Netlify (Site configuration → Environment variables):
+#   VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (chave pública "anon"; a proteção é o RLS do banco).
+[build]
+  command = "pnpm --filter @gk/site build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_SITE_URL = "https://gk-midias.netlify.app"
+
+# páginas pré-renderizadas (eventos.html, termos.html...) são servidas pelo Netlify antes desta regra;
+# o resto (ex.: /pedido/GK-XXXX) cai na casca da aplicação, sem as tags da página inicial
+[[redirects]]
+  from = "/*"
+  to = "/_spa.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co https://viacep.com.br; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/fotos/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+# a página do pedido tem um token na URL: nunca indexar nem enviar a URL completa a terceiros
+[[headers]]
+  for = "/pedido/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"

@@ -1,4 +1,4 @@
-import { supabase, type MediaAsset } from "./api";
+import { db, type MediaAsset } from "./api";
 
 export interface TeamRef {
   slug: string;
@@ -77,6 +77,7 @@ const SAMPLE_MEDIA = previewOn
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export async function listEvents(): Promise<Result<PublicEvent[]>> {
+  const supabase = await db();
   if (!supabase) return { ok: true, data: SAMPLE };
   const { data, error } = await supabase.from("public_events").select(EVENT_COLS).eq("status", "published").order("starts_at", { ascending: false }).limit(200);
   if (error) return { ok: false, error: error.message };
@@ -84,6 +85,7 @@ export async function listEvents(): Promise<Result<PublicEvent[]>> {
 }
 
 export async function getEvent(slug: string): Promise<Result<{ event: PublicEvent; media: MediaAsset[] } | null>> {
+  const supabase = await db();
   if (!supabase) {
     const ev = SAMPLE.find((e) => e.slug === slug);
     return { ok: true, data: ev ? { event: ev, media: SAMPLE_MEDIA } : null };
@@ -98,6 +100,7 @@ export async function getEvent(slug: string): Promise<Result<{ event: PublicEven
 }
 
 export async function getTeam(slug: string): Promise<Result<{ team: Team; events: PublicEvent[] } | null>> {
+  const supabase = await db();
   if (!supabase) {
     const evs = SAMPLE.filter((e) => e.home?.slug === slug || e.away?.slug === slug);
     const ref = evs.flatMap((e) => [e.home, e.away]).find((t) => t?.slug === slug);
@@ -113,6 +116,7 @@ export async function getTeam(slug: string): Promise<Result<{ team: Team; events
 }
 
 export async function getChampionship(slug: string): Promise<Result<{ championship: Championship; events: PublicEvent[] } | null>> {
+  const supabase = await db();
   if (!supabase) {
     const evs = SAMPLE.filter((e) => e.championship?.slug === slug);
     const c = evs[0]?.championship;

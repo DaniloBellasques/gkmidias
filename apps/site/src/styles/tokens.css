@@ -3,6 +3,7 @@
 
 :root {
   /* ---------- cor: azul predominante, dourado nos destaques ---------- */
+  --navy-1000: #050d1c; /* azul mais profundo: fundo das transições (briefing de 02/12/2026) */
   --navy-950: #07172f; /* azul profundo — base */
   --navy-900: #102b50; /* azul secundário — superfícies */
   --navy-800: #183a65; /* azul complementar — camadas, hover */

@@ -1,10 +1,10 @@
 // Cotação de deslocamento: endereço → coordenadas → distância REAL de rota (OpenRouteService).
 // Sem chave configurada ou endereço não encontrado → status "pending" (nunca inventa distância).
-import { adminClient, cors, env, json } from "../_shared/http.ts";
+import { adminClient, cors, env, json, serve } from "../_shared/http.ts";
 
 const ORS = "https://api.openrouteservice.org";
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
 
@@ -18,6 +18,11 @@ Deno.serve(async (req) => {
 
   const key = env("ORS_API_KEY");
   const db = adminClient();
+
+  // até 30 consultas por hora por IP: protege a cota gratuita do OpenRouteService (o IP vira hash no banco)
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-ip";
+  const rl = await db.rpc("hit_rate_limit", { p_bucket: "deslocamento-ip", p_key: ip, p_max: 30, p_window_seconds: 3600 });
+  if (rl.error) return json({ error: "Muitas consultas em pouco tempo. Tente de novo mais tarde." }, 429);
   const { data: cfg } = await db.from("travel_settings").select("base_lat, base_lng, per_km_cents").single();
   if (!key || !cfg?.base_lat || !cfg?.base_lng || cfg.per_km_cents == null) {
     return json({ status: "pending", reason: "Deslocamento ainda não configurado" });

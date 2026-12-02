@@ -1,11 +1,19 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-/** Só a chave pública (anon). Tudo que é sensível fica protegido por RLS e funções no servidor. */
-export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon, { auth: { persistSession: false } }) : null;
-export const isConfigured = supabase !== null;
+/**
+ * Só a chave pública (anon). Tudo que é sensível fica protegido por RLS e funções no servidor.
+ * O cliente é carregado na primeira consulta (import dinâmico): não pesa no primeiro desenho da página.
+ */
+let client: Promise<SupabaseClient | null> | null = null;
+export function db(): Promise<SupabaseClient | null> {
+  if (!url || !anon) return Promise.resolve(null);
+  client ??= import("@supabase/supabase-js").then(({ createClient }) => createClient(url, anon, { auth: { persistSession: false } }));
+  return client;
+}
+export const isConfigured = !!(url && anon);
 
 /** Pré-visualização: mostra molduras rotuladas onde entram as fotos reais. Nunca vai para produção. */
 export const previewFrames = import.meta.env.DEV && import.meta.env.VITE_PREVIEW_FRAMES === "true";
@@ -13,8 +21,9 @@ export const previewFrames = import.meta.env.DEV && import.meta.env.VITE_PREVIEW
 export function mediaUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
   if (path.startsWith("/") || path.startsWith("http")) return path; // pasta local /fotos ou URL completa
-  if (!supabase) return undefined;
-  return supabase.storage.from("media").getPublicUrl(path).data.publicUrl;
+  if (!url) return undefined;
+  // mesma URL que storage.getPublicUrl gera, sem precisar carregar o cliente
+  return `${url.replace(/\/$/, "")}/storage/v1/object/public/media/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export interface PublicSettings {
@@ -46,6 +55,10 @@ export interface MediaAsset {
   athlete_id: string | null;
   athlete_label: string | null;
   featured: boolean;
+  variants?: number[];
+  focal_x?: number;
+  focal_y?: number;
+  in_portfolio?: boolean;
 }
 
 export interface HeroSlide {
@@ -89,12 +102,14 @@ function fail<T>(error: string): Result<T> {
 const NOT_CONFIGURED = "O site ainda não está conectado ao banco de dados.";
 
 export async function getSettings(): Promise<Result<PublicSettings>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("get_public_settings");
   return error ? fail(error.message) : { ok: true, data: data as PublicSettings };
 }
 
 export async function getHeroSlides(): Promise<Result<HeroSlide[]>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase
     .from("hero_slides")
@@ -105,12 +120,29 @@ export async function getHeroSlides(): Promise<Result<HeroSlide[]>> {
 }
 
 export async function getPortfolio(): Promise<Result<MediaAsset[]>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
-  const { data, error } = await supabase.from("media_assets").select("*").eq("is_public", true).order("sort").limit(120);
+  // só o que a equipe marcou para o portfólio (as fotos das galerias de eventos ficam nas páginas dos eventos)
+  const { data, error } = await supabase.from("media_assets").select("*").eq("is_public", true).eq("in_portfolio", true).order("sort").limit(120);
   return error ? fail(error.message) : { ok: true, data: (data ?? []) as MediaAsset[] };
 }
 
+export interface TeamMember { id: string; name: string; role_label: string | null; bio: string | null; instagram: string | null; photo: MediaAsset | null }
+export async function getTeam(): Promise<Result<TeamMember[]>> {
+  const supabase = await db();
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("team_members").select("id, name, role_label, bio, instagram, photo:media_assets(*)").eq("active", true).order("sort");
+  return error ? fail(error.message) : { ok: true, data: (data ?? []) as unknown as TeamMember[] };
+}
+export async function getSiteTexts(): Promise<Result<Record<string, string>>> {
+  const supabase = await db();
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("site_texts").select("key, value");
+  return error ? fail(error.message) : { ok: true, data: Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value])) };
+}
+
 export async function getCatalog(): Promise<Result<{ items: CatalogItem[]; addons: { item_id: string; addon_id: string }[] }>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const [items, addons] = await Promise.all([
     supabase.from("catalog_items").select("*").order("sort"),
@@ -122,6 +154,7 @@ export async function getCatalog(): Promise<Result<{ items: CatalogItem[]; addon
 }
 
 export async function getSports(): Promise<Result<Sport[]>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.from("sports").select("id, name, categories").order("sort");
   return error ? fail(error.message) : { ok: true, data: (data ?? []) as Sport[] };
@@ -129,6 +162,7 @@ export async function getSports(): Promise<Result<Sport[]>> {
 
 export type DayStatus = "available" | "check" | "full";
 export async function getAvailability(from: string, to: string): Promise<Result<Record<string, DayStatus>>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("get_availability", { from_date: from, to_date: to });
   if (error) return fail(error.message);
@@ -146,6 +180,7 @@ export interface TravelQuoteResponse {
   reason?: string;
 }
 export async function quoteTravel(address: string): Promise<Result<TravelQuoteResponse>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.functions.invoke("travel-quote", { body: { address } });
   if (error) return { ok: true, data: { status: "pending", reason: "Não foi possível calcular o deslocamento agora" } };
@@ -164,18 +199,21 @@ export interface ServerQuote {
   balance: number;
 }
 export async function previewQuote(cart: unknown, travelQuoteId: string | null): Promise<Result<ServerQuote>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("quote_preview", { cart, travel_quote_id: travelQuoteId });
   return error ? fail(error.message) : { ok: true, data: data as ServerQuote };
 }
 
 export async function submitBooking(payload: unknown): Promise<Result<{ code: string; token: string; quote: ServerQuote }>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("create_booking_request", { payload });
   return error ? fail(error.message) : { ok: true, data: data as { code: string; token: string; quote: ServerQuote } };
 }
 
 export async function getOrder(code: string, token: string): Promise<Result<Record<string, unknown>>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("get_order_for_customer", { order_code: code, token });
   return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };
@@ -193,18 +231,21 @@ export interface PaymentInfo {
   };
 }
 export async function getPaymentInfo(code: string, token: string): Promise<Result<PaymentInfo>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("get_order_payment_info", { order_code: code, token });
   return error ? fail(error.message) : { ok: true, data: data as PaymentInfo };
 }
 
 export async function getActiveTerm(): Promise<Result<{ id: string; version: string; title: string; body_markdown: string } | null>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.from("consent_terms").select("id, version, title, body_markdown").eq("active", true).maybeSingle();
   return error ? fail(error.message) : { ok: true, data };
 }
 
 export async function signConsent(payload: unknown): Promise<Result<Record<string, unknown>>> {
+  const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("sign_consent", { payload, user_agent: navigator.userAgent });
   return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };

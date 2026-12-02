@@ -18,7 +18,7 @@ export interface EventRow {
   venue_name: string | null; city: string | null; championship_id: string | null; home_team_id: string | null; away_team_id: string | null;
   description: string | null; cover_media_id: string | null; banlek_album_url: string | null; status: "draft" | "published"; published_at: string | null; updated_at: string;
 }
-export interface Media { id: string; storage_path: string; width: number | null; height: number | null; alt: string; is_public: boolean }
+export interface Media { id: string; storage_path: string; width: number | null; height: number | null; alt: string; is_public: boolean; in_portfolio?: boolean; variants?: number[] }
 export interface GalleryItem { sort: number; media: Media }
 
 /** Mensagens de erro do banco em português, para quem usa o painel. */

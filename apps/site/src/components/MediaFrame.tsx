@@ -1,4 +1,5 @@
 import { mediaUrl, type MediaAsset } from "../lib/api";
+import { imageSources } from "../lib/images";
 import "./MediaFrame.css";
 
 type SlotArt = "box" | "circle" | "corner" | "arc" | "goal" | "line";
@@ -16,6 +17,8 @@ interface Props {
   videoAutoplay?: boolean;
   /** foto em P&B que ganha cor no foco (portfólio) */
   mono?: boolean;
+  /** largura em que a foto aparece, para o navegador escolher a versão certa */
+  sizes?: string;
 }
 
 /** Fragmentos das linhas de cal usados como arte das molduras (mesmas medidas do campo oficial). */
@@ -67,22 +70,35 @@ function SlotArtSvg({ art }: { art: SlotArt }) {
 }
 
 /** Foto/vídeo da GK. Sem material, uma moldura editorial diz qual foto oficial entra aqui. */
-export function MediaFrame({ media, slot, art = "line", ratio, className = "", focalX = 0.5, focalY = 0.5, eager, videoAutoplay, mono }: Props) {
+export function MediaFrame({ media, slot, art = "line", ratio, className = "", focalX, focalY, eager, videoAutoplay, mono, sizes = "(max-width: 768px) 100vw, 50vw" }: Props) {
+  focalX ??= media?.focal_x ?? 0.5;
+  focalY ??= media?.focal_y ?? 0.5;
   const style = { aspectRatio: ratio, objectPosition: `${focalX * 100}% ${focalY * 100}%` };
   const cls = `mf ${mono ? "mf-mono" : ""} ${className}`;
   if (media?.kind === "photo") {
-    return (
+    const src = imageSources(media);
+    const img = (
       <img
         className={cls}
-        src={mediaUrl(media.storage_path)}
+        src={src.src}
+        srcSet={src.jpg}
+        sizes={src.jpg ? sizes : undefined}
         alt={media.alt}
-        width={media.width ?? undefined}
-        height={media.height ?? undefined}
+        width={src.width}
+        height={src.height}
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : undefined}
-        decoding="async"
+        decoding={eager ? "sync" : "async"}
         style={style}
       />
+    );
+    if (!src.avif) return img;
+    return (
+      <picture className="mf-pic">
+        <source type="image/avif" srcSet={src.avif} sizes={sizes} />
+        <source type="image/webp" srcSet={src.webp} sizes={sizes} />
+        {img}
+      </picture>
     );
   }
   if (media?.kind === "video") {

@@ -1,0 +1,163 @@
+{
+ "_leia": "Lista de fotos do site (src/lib/fotos.json). Veja public/fotos/LEIA-ME.txt. Fotos reais da GK. Em baixa resolução (substituir pelos originais assim que possível): ig-* (Instagram, 480 a 518 px), jogo-* (448 px) e arte-parceria (597 px). As versões de 1792 px dessas fotos que existiam na versão v5 eram ampliações artificiais e não foram usadas. estadio-noite.jpg é ilustrativa e não aparece no site. Depois de trocar fotos, rode python3 apps/site/scripts/fotos.py.",
+ "hero": [
+  {
+   "src": "/fotos/kaique-camera.jpg",
+   "headline": "Atrás de cada lance.",
+   "caption": "Kaique, fundador da GK Mídias",
+   "focal": [
+    0.5,
+    0.3
+   ]
+  },
+  {
+   "src": "/fotos/ana-clara-gimbal.jpg",
+   "headline": "Do aquecimento à comemoração.",
+   "caption": "Ana Clara, equipe GK Mídias",
+   "focal": [
+    0.5,
+    0.3
+   ]
+  },
+  {
+   "src": "/fotos/kaique-medalhas.jpg",
+   "headline": "Mais de 200 jogos cobertos.",
+   "caption": "Kaique, fundador da GK Mídias",
+   "focal": [
+    0.5,
+    0.28
+   ]
+  }
+ ],
+ "portfolio": [
+  {
+   "src": "/fotos/arte-palmeiras-vasco.jpg",
+   "width": 1080,
+   "height": 1950,
+   "sport": "Artes",
+   "event": "Copinha 2026",
+   "caption": "Flyer de jogo: Palmeiras x Vasco",
+   "alt": "Flyer do jogo Palmeiras x Vasco pela Copinha 2026, 27/11 às 18h no Canindé, com atleta do Palmeiras",
+   "featured": true
+  },
+  {
+   "src": "/fotos/jogo-goleiro.jpg",
+   "width": 448,
+   "height": 599,
+   "sport": "Futsal",
+   "caption": "Matchday no futsal",
+   "alt": "Goleiro de futsal em posição de defesa, de uniforme vermelho, diante da rede",
+   "featured": true
+  },
+  {
+   "src": "/fotos/jogo-beach-tennis.jpg",
+   "width": 448,
+   "height": 599,
+   "sport": "Beach tennis",
+   "caption": "Beach tennis na areia",
+   "alt": "Atleta de beach tennis no momento do saque, na areia",
+   "featured": true
+  },
+  {
+   "src": "/fotos/arte-santos-sao-paulo.jpg",
+   "width": 1080,
+   "height": 1950,
+   "sport": "Artes",
+   "event": "Santos x São Paulo",
+   "caption": "Flyer de jogo: Santos x São Paulo",
+   "alt": "Flyer do jogo Santos x São Paulo, 29/11 às 18h30 no Ginásio Jabaquara, com atleta de uniforme do São Paulo",
+   "featured": true
+  },
+  {
+   "src": "/fotos/jogo-futsal.jpg",
+   "width": 448,
+   "height": 599,
+   "sport": "Futsal",
+   "caption": "Condução e drible",
+   "alt": "Jogador de futsal conduzindo a bola em quadra"
+  },
+  {
+   "src": "/fotos/jogo-premiacao.jpg",
+   "width": 448,
+   "height": 461,
+   "sport": "Eventos",
+   "caption": "Premiação de campeonato",
+   "alt": "Atletas reunidos na premiação de um campeonato"
+  },
+  {
+   "src": "/fotos/arte-parceria.jpg",
+   "width": 597,
+   "height": 599,
+   "sport": "Artes",
+   "caption": "Arte de parceria",
+   "alt": "Arte de anúncio de parceria entre a GK Mídias e uma liga"
+  },
+  {
+   "src": "/fotos/ig-foto-futsal-quadra.jpg",
+   "width": 480,
+   "height": 640,
+   "sport": "Futsal",
+   "caption": "Antes do lance",
+   "featured": true
+  },
+  {
+   "src": "/fotos/ig-arte-pedro-brandao.jpg",
+   "width": 518,
+   "height": 640,
+   "sport": "Artes",
+   "caption": "Arte de atleta: Pedro Brandão",
+   "featured": true
+  },
+  {
+   "src": "/fotos/ig-foto-equipe-banco.jpg",
+   "width": 480,
+   "height": 640,
+   "sport": "Futsal",
+   "caption": "Equipe na arquibancada",
+   "featured": true
+  },
+  {
+   "src": "/fotos/ig-arte-bienvenido.jpg",
+   "width": 512,
+   "height": 640,
+   "sport": "Artes",
+   "caption": "Arte de anúncio: Bienvenido",
+   "featured": true
+  },
+  {
+   "src": "/fotos/ig-foto-beira-do-campo.jpg",
+   "width": 480,
+   "height": 640,
+   "sport": "Futebol",
+   "caption": "À beira do campo",
+   "featured": true
+  },
+  {
+   "src": "/fotos/ig-arte-boas-vindas-puma.jpg",
+   "width": 518,
+   "height": 640,
+   "sport": "Artes",
+   "caption": "Arte de boas-vindas: Puma"
+  },
+  {
+   "src": "/fotos/ig-arte-elenco.jpg",
+   "width": 512,
+   "height": 640,
+   "sport": "Artes",
+   "caption": "Arte de elenco"
+  }
+ ],
+ "sobre": [],
+ "servicos": {
+  "_retrato": "/fotos/kaique-medalha.jpg",
+  "video-do-jogo": "/fotos/jogo-futsal.jpg",
+  "melhores-momentos": "/fotos/ig-foto-beira-do-campo.jpg",
+  "fotografia-esportiva": "/fotos/jogo-goleiro.jpg",
+  "carrossel-do-atleta": "/fotos/ig-arte-pedro-brandao.jpg",
+  "flyer-esportivo": "/fotos/arte-santos-sao-paulo.jpg",
+  "flyer-troca-de-camisa": "/fotos/ig-arte-boas-vindas-puma.jpg",
+  "cobertura-de-campeonato": "/fotos/jogo-premiacao.jpg",
+  "parceria-mensal": "/fotos/arte-parceria.jpg"
+ },
+ "fechamento": "/fotos/kaique-capuz.jpg"
+}

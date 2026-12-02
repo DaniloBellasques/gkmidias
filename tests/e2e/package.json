@@ -1,0 +1,7 @@
+{
+  "name": "gk-teste-ponta-a-ponta",
+  "private": true,
+  "description": "Simulação da contratação completa contra o banco real das migrações (fora do monorepo).",
+  "type": "module",
+  "dependencies": { "pg": "^8" }
+}

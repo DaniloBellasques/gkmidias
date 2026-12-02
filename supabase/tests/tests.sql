@@ -503,3 +503,123 @@ do $$ begin
   raise notice 'ok 16b: visitante não gera link nem cancela';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- 17. partidas, atletas com camisa e conteúdo do site
+set role anon;
+do $$
+declare r jsonb; o public.orders; d date := (now() at time zone 'America/Sao_Paulo')::date + 40;
+  game jsonb := jsonb_build_object('sport','Futsal','startTime','09:00','category','Sub-13','team','Time Camisa','championship','Copa','venueName','Ginásio','address','Rua das Partidas, 5 - Cidade');
+  vid uuid := (select id from public.catalog_items where slug = 'video-do-jogo');
+  cam uuid := (select id from public.catalog_items where slug = 'camera-profissional');
+begin
+  r := public.create_booking_request(jsonb_build_object('date', d, 'format', 'package', 'athletes', 2, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 3, 'athletes', 2, 'addonIds', jsonb_build_array(cam))),
+    'roster', '[{"name":"João Atleta","jersey":"10"},{"name":"Pedro Atleta","jersey":"7"}]'::jsonb,
+    'contact', jsonb_build_object('name','Resp Partidas','whatsapp','11900000077'), 'acceptTerms', true));
+  assert (r->'quote'->>'itemsSubtotal')::int = 30000, '3 partidas com câmera = 3 × R$ 100: ' || (r->'quote'->>'itemsSubtotal');
+  reset role;
+  select * into o from public.orders where code = r->>'code';
+  assert o.duration_minutes = 360, '3 partidas de 2 h = 6 h na agenda';
+  assert (select count(*) from public.order_athletes oa join public.athletes a on a.id = oa.athlete_id where oa.order_id = o.id and a.jersey_number in ('10','7')) = 2, 'atletas com camisa ligados ao pedido';
+  set local role anon;
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d + 1, 'format', 'package', 'athletes', 1, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 11, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000078'), 'acceptTerms', true)), '1 a 10 partidas');
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d + 1, 'format', 'package', 'athletes', 1, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'roster', '[{"name":"<script>","jersey":"10; drop"}]'::jsonb,
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000078'), 'acceptTerms', true)), 'Confira os atletas');
+  raise notice 'ok 17a: partidas multiplicam preço e duração; atletas e camisas validados e ligados ao pedido';
+end $$;
+reset role;
+
+set role anon;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.team_members; assert n = 2, 'visitante vê a equipe ativa';
+  assert (select count(*) from public.media_assets where storage_path = '/fotos/ana-clara-lente.jpg') = 1, 'foto da Ana Clara pública';
+  perform pg_temp.expect_error($q$insert into public.site_texts (key, value) values ('hero_title', 'invasão')$q$, 'permission denied');
+  raise notice 'ok 17b: equipe e textos visíveis ao público, sem escrita';
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare n int;
+begin
+  perform pg_temp.expect_error($q$insert into public.site_texts (key, value) values ('hero_title', 'texto do operador')$q$, 'row-level security');
+  update public.team_members set role_label = 'Chefe' where name = 'Ana Clara';
+  get diagnostics n = row_count; assert n = 0, 'operador não altera a equipe';
+  raise notice 'ok 17c: operador não altera equipe nem textos';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin
+  insert into public.site_texts (key, value) values ('hero_title', 'Mais que fotografias.');
+  perform pg_temp.expect_error($q$insert into public.site_texts (key, value) values ('chave_livre', 'x')$q$, 'check');
+  update public.team_members set bio = 'Fundador.' where name = 'Kaique';
+  assert (select bio from public.team_members where name = 'Kaique') = 'Fundador.', 'responsável altera a equipe';
+  raise notice 'ok 17d: responsável altera equipe e textos; só chaves conhecidas';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 18. limites de tentativas e pagamento sem duplicidade
+set request.jwt.claim.sub = '';
+set session authorization authenticator;
+set role anon;
+select set_config('request.headers', '{"x-forwarded-for": "203.0.113.9, 10.0.0.1"}', false);
+do $$
+declare i int; d date := (now() at time zone 'America/Sao_Paulo')::date + 50; r jsonb;
+begin
+  for i in 1..6 loop
+    r := public.create_booking_request(jsonb_build_object('date', d + i, 'format', 'package', 'athletes', 1,
+      'game', jsonb_build_object('sport','Futsal','startTime','10:00','category','Sub-9','team','Robô ' || i,'championship','Copa','venueName','Ginásio','address','Rua do Teste, 1 - Cidade'),
+      'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'video-do-jogo'), 'quantity', 1, 'athletes', 1)),
+      'contact', jsonb_build_object('name','Robô','whatsapp','1190000' || lpad(i::text, 4, '0')), 'acceptTerms', true));
+  end loop;
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d + 9, 'format', 'package', 'athletes', 1,
+      'game', jsonb_build_object('sport','Futsal','startTime','10:00','category','Sub-9','team','Robô 7','championship','Copa','venueName','Ginásio','address','Rua do Teste, 1 - Cidade'),
+      'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'video-do-jogo'), 'quantity', 1, 'athletes', 1)),
+      'contact', jsonb_build_object('name','Robô','whatsapp','11900009999'), 'acceptTerms', true)), 'Muitas tentativas');
+  perform pg_temp.expect_error($q$select public.hit_rate_limit('x', 'y', 1, 60)$q$, 'permission denied');
+  perform pg_temp.expect_error($q$select * from public.rate_limit_hits$q$, 'permission denied');
+  raise notice 'ok 18a: 7º pedido do mesmo IP na hora é recusado; contadores fora do alcance da API';
+end $$;
+reset role;
+reset session authorization;
+select set_config('request.headers', '{"x-forwarded-for": "198.51.100.7"}', false);
+set session authorization authenticator;
+set role anon;
+do $$ begin
+  perform public.create_booking_request(jsonb_build_object('date', (now() at time zone 'America/Sao_Paulo')::date + 60, 'format', 'package', 'athletes', 1,
+    'game', jsonb_build_object('sport','Futsal','startTime','10:00','category','Sub-9','team','Outro IP','championship','Copa','venueName','Ginásio','address','Rua do Teste, 1 - Cidade'),
+    'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'video-do-jogo'), 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Cliente','whatsapp','11977776666'), 'acceptTerms', true));
+  raise notice 'ok 18b: outro IP continua agendando; o IP fica só como hash';
+end $$;
+reset role;
+reset session authorization;
+do $$ begin
+  assert not exists (select 1 from public.rate_limit_hits where key_hash like '%203.0.113%'), 'IP não fica em texto';
+end $$;
+
+-- pagamento manual: sem sinal duplicado, sem valor acima do total
+do $$
+declare o uuid; cust uuid := (select id from public.customers limit 1);
+begin
+  insert into public.orders (code, access_token_hash, customer_id, status, format, sport, category, team, championship, venue_name, address,
+    event_date, start_time, duration_minutes, travel_status, items_subtotal_cents, travel_cents, total_cents, deposit_cents, balance_cents)
+  values ('GK-DUPL01', 'z', cust, 'confirmed', 'package', 'Futsal', 'Sub-9', 'Time D', 'Copa', 'Arena', 'Rua',
+    (now() at time zone 'America/Sao_Paulo')::date + 70, '10:00', 60, 'ok', 10000, 0, 10000, 3000, 7000) returning id into o;
+  insert into public.payments (order_id, kind, amount_cents, status, provider, confirmed_at) values (o, 'deposit', 3000, 'confirmed', 'manual', now());
+  perform set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', true);
+  set local role authenticated;
+  perform pg_temp.expect_error(format('select public.register_manual_payment(%L, %L, 3000, %L)', o, 'deposit', 'clique duplo'), 'já foi confirmado');
+  perform pg_temp.expect_error(format('select public.register_manual_payment(%L, %L, 8000, %L)', o, 'balance', 'valor a mais'), 'passa do que falta');
+  perform pg_temp.expect_error(format('select public.register_manual_payment(%L, %L, 0, %L)', o, 'balance', 'valor zerado'), 'Valor inválido');
+  perform public.register_manual_payment(o, 'balance', 7000, 'Saldo no dia do jogo');
+  assert (select sum(amount_cents) from public.payments where order_id = o and status = 'confirmed') = 10000, 'total pago = total do pedido';
+  raise notice 'ok 18c: sem sinal duplicado e sem pagamento acima do total';
+end $$;
+reset role;

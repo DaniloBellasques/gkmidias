@@ -1,16 +1,9 @@
-import { Cookies, Pagamentos, Privacidade, Termos } from "./pages/Legal";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider, ScrollRestoration, Outlet } from "react-router";
 import "./styles/global.css";
 import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
-import { Agendar } from "./pages/Agendar";
-import { Autorizacao } from "./pages/Autorizacao";
-import { Pedido } from "./pages/Pedido";
-import { Eventos } from "./pages/Eventos";
-import { Evento } from "./pages/Evento";
-import { Grupo } from "./pages/Grupo";
 
 function Root() {
   return (
@@ -29,17 +22,17 @@ const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { path: "/", element: <Home /> },
-          { path: "/agendar", element: <Agendar /> },
-          { path: "/autorizacao", element: <Autorizacao /> },
-          { path: "/privacidade", element: <Privacidade /> },
-          { path: "/termos", element: <Termos /> },
-          { path: "/pagamentos", element: <Pagamentos /> },
-          { path: "/cookies", element: <Cookies /> },
-          { path: "/pedido/:code", element: <Pedido /> },
-          { path: "/eventos", element: <Eventos /> },
-          { path: "/eventos/:slug", element: <Evento /> },
-          { path: "/equipes/:slug", element: <Grupo kind="equipe" /> },
-          { path: "/campeonatos/:slug", element: <Grupo kind="campeonato" /> },
+          { path: "/agendar", lazy: () => import("./pages/Agendar").then((m) => ({ Component: m.Agendar })) },
+          { path: "/autorizacao", lazy: () => import("./pages/Autorizacao").then((m) => ({ Component: m.Autorizacao })) },
+          { path: "/privacidade", lazy: () => import("./pages/Legal").then((m) => ({ Component: m.Privacidade })) },
+          { path: "/termos", lazy: () => import("./pages/Legal").then((m) => ({ Component: m.Termos })) },
+          { path: "/pagamentos", lazy: () => import("./pages/Legal").then((m) => ({ Component: m.Pagamentos })) },
+          { path: "/cookies", lazy: () => import("./pages/Legal").then((m) => ({ Component: m.Cookies })) },
+          { path: "/pedido/:code", lazy: () => import("./pages/Pedido").then((m) => ({ Component: m.Pedido })) },
+          { path: "/eventos", lazy: () => import("./pages/Eventos").then((m) => ({ Component: m.Eventos })) },
+          { path: "/eventos/:slug", lazy: () => import("./pages/Evento").then((m) => ({ Component: m.Evento })) },
+          { path: "/equipes/:slug", lazy: () => import("./pages/Grupo").then((m) => ({ Component: () => <m.Grupo kind="equipe" /> })) },
+          { path: "/campeonatos/:slug", lazy: () => import("./pages/Grupo").then((m) => ({ Component: () => <m.Grupo kind="campeonato" /> })) },
           { path: "*", element: <NotFound /> },
         ],
       },

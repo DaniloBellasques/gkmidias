@@ -4,10 +4,9 @@
   object-fit: cover;
   background: var(--navy-900);
 }
-/* tratamento cinematográfico leve, igual para todas as fotos */
-img.mf,
-video.mf {
-  filter: contrast(1.06) saturate(0.92);
+/* fotos como o fotógrafo entregou: nenhum filtro de cor ou contraste */
+.mf-pic {
+  display: contents;
 }
 .mf-mono {
   filter: grayscale(1) contrast(1.1) brightness(0.92);

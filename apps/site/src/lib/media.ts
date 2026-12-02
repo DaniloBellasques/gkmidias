@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { getHeroSlides, getPortfolio, type MediaAsset } from "./api";
+// lista de fotos da pasta /fotos, embutida no código: a abertura não espera nenhuma requisição
+import LOCAL_MANIFEST from "./fotos.json";
 
-/** Formato da lista local em /public/fotos/fotos.json */
+/** Formato da lista local em src/lib/fotos.json */
 interface LocalItem {
   src: string;
   kind?: "photo" | "video";
@@ -20,6 +22,7 @@ interface LocalManifest {
   portfolio?: LocalItem[];
   sobre?: string[];
   servicos?: Record<string, string>;
+  fechamento?: string;
 }
 
 export interface HeroItem {
@@ -35,6 +38,7 @@ export interface SiteMedia {
   portfolio: MediaAsset[];
   about: MediaAsset[];
   services: Record<string, MediaAsset>;
+  closing: MediaAsset | null;
   source: "banco" | "pasta" | "nenhuma";
 }
 
@@ -55,44 +59,39 @@ const asset = (id: string, i: LocalItem): MediaAsset => ({
   featured: !!i.featured,
 });
 
-async function loadLocal(): Promise<LocalManifest | null> {
-  try {
-    const r = await fetch("/fotos/fotos.json", { cache: "no-cache" });
-    return r.ok ? ((await r.json()) as LocalManifest) : null;
-  } catch {
-    return null;
-  }
+const loadLocal = (): LocalManifest => LOCAL_MANIFEST as unknown as LocalManifest;
+
+type DbSlide = { id: string; headline: string; subline: string | null; focal_x: number; focal_y: number; media: MediaAsset | null };
+
+/** Junta banco e pasta: cada parte usa o banco quando a equipe já cadastrou algo nela. */
+function compose(dbHero: DbSlide[], dbPort: MediaAsset[]): SiteMedia {
+  const local = loadLocal();
+  const localHero = (local.hero ?? []).map((h, i) => ({
+    id: `lh${i}`,
+    headline: h.headline,
+    caption: h.caption ?? null,
+    focal: h.focal ?? [0.5, 0.5],
+    media: { ...asset(`lh${i}`, { src: h.src, alt: h.caption }), focal_x: (h.focal ?? [0.5, 0.5])[0], focal_y: (h.focal ?? [0.5, 0.5])[1] },
+  })) as HeroItem[];
+  const hero: HeroItem[] = dbHero.length
+    ? dbHero.map((s) => ({ id: s.id, headline: s.headline, caption: s.subline, focal: [s.focal_x, s.focal_y], media: s.media ? { ...s.media, focal_x: s.focal_x, focal_y: s.focal_y } : null }))
+    : localHero;
+  const portfolio = dbPort.length ? dbPort : (local.portfolio ?? []).map((p, i) => asset(`lp${i}`, p));
+  const about = (local.sobre ?? []).map((src, i) => asset(`la${i}`, { src }));
+  const services = Object.fromEntries(Object.entries(local.servicos ?? {}).map(([k, src]) => [k, asset(`ls-${k}`, { src })]));
+  const closing = local.fechamento ? asset("lc", { src: local.fechamento, alt: "Kaique, fundador da GK Mídias" }) : null;
+  return { hero, portfolio, about, services, closing, source: dbHero.length || dbPort.length ? "banco" : hero.length || portfolio.length ? "pasta" : "nenhuma" };
 }
 
-/** Banco primeiro; se vazio, a pasta /fotos; se nada, molduras rotuladas. */
+/** A pasta /fotos aparece já no primeiro desenho da página; o que estiver no banco substitui em seguida. */
 export function useSiteMedia(): SiteMedia | null {
-  const [m, setM] = useState<SiteMedia | null>(null);
+  const [m, setM] = useState<SiteMedia | null>(() => compose([], []));
   useEffect(() => {
     void (async () => {
-      const [slides, port, local] = await Promise.all([getHeroSlides(), getPortfolio(), loadLocal()]);
-      const dbHero = slides.ok ? slides.data : [];
+      const [slides, port] = await Promise.all([getHeroSlides(), getPortfolio()]);
+      const dbHero = slides.ok ? (slides.data as DbSlide[]) : [];
       const dbPort = port.ok ? port.data : [];
-      if (dbHero.length || dbPort.length) {
-        setM({
-          hero: dbHero.map((s) => ({ id: s.id, headline: s.headline, caption: s.subline, focal: [s.focal_x, s.focal_y], media: s.media })),
-          portfolio: dbPort,
-          about: [],
-          services: {},
-          source: "banco",
-        });
-        return;
-      }
-      const hero = (local?.hero ?? []).map((h, i) => ({
-        id: `lh${i}`,
-        headline: h.headline,
-        caption: h.caption ?? null,
-        focal: h.focal ?? [0.5, 0.5],
-        media: asset(`lh${i}`, { src: h.src, alt: h.caption }),
-      }));
-      const portfolio = (local?.portfolio ?? []).map((p, i) => asset(`lp${i}`, p));
-      const about = (local?.sobre ?? []).map((src, i) => asset(`la${i}`, { src }));
-      const services = Object.fromEntries(Object.entries(local?.servicos ?? {}).map(([k, src]) => [k, asset(`ls-${k}`, { src })]));
-      setM({ hero, portfolio, about, services, source: hero.length || portfolio.length ? "pasta" : "nenhuma" });
+      if (dbHero.length || dbPort.length) setM(compose(dbHero, dbPort));
     })();
   }, []);
   return m;

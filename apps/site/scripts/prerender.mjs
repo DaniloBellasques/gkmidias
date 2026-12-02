@@ -60,7 +60,25 @@ async function loadData() {
   return { events, teams, champs };
 }
 
-function page(template, { path, title, description, image, jsonLd, body }) {
+// primeira foto da abertura: o navegador começa a baixar junto com o HTML (maior elemento da tela)
+const fotos = JSON.parse(readFileSync(join(root, "src", "lib", "fotos.json"), "utf8"));
+const variants = JSON.parse(readFileSync(join(root, "src", "lib", "fotos-variants.json"), "utf8"));
+async function heroPreload() {
+  if (SB_URL && SB_KEY) {
+    try {
+      const rows = await sb("hero_slides?select=id&active=eq.true&limit=1");
+      if (rows.length) return ""; // a equipe cadastrou fotos no Studio: a abertura vem do banco
+    } catch {
+      /* sem banco: usa a pasta */
+    }
+  }
+  const v = variants[fotos.hero?.[0]?.src];
+  if (!v) return "";
+  const set = v.widths.map((w) => `${v.base}-${w}.avif ${w}w`).join(", ");
+  return `<link rel="preload" as="image" type="image/avif" imagesrcset="${set}" imagesizes="(max-width: 900px) 100vw, 46vw" fetchpriority="high" />`;
+}
+
+function page(template, { path, title, description, image, jsonLd, body, preload }) {
   const full = title === BRAND ? title : `${title} | ${BRAND}`;
   const img = abs(image ?? DEFAULT_IMG);
   const url = abs(path);
@@ -76,6 +94,7 @@ function page(template, { path, title, description, image, jsonLd, body }) {
     url && `<meta property="og:url" content="${esc(url)}" />`,
     img && `<meta property="og:image" content="${esc(img)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
+    preload,
     jsonLd && `<script type="application/ld+json" id="ld-json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`,
   ]
     .filter(Boolean)
@@ -94,7 +113,7 @@ const evLink = (e) => {
   return `<li><a href="/eventos/${e.slug}">${esc(e.title)}</a> — ${esc(fmtDate(e.starts_at))}${vs ? ` — ${esc(vs)}` : ""}</li>`;
 };
 
-// /eventos -> dist/eventos.html (servido em /eventos com "cleanUrls" no vercel.json)
+// /eventos -> dist/eventos.html (o Netlify serve /eventos a partir de eventos.html)
 async function write(route, html) {
   const file = route === "/" ? join(dist, "index.html") : join(dist, `${route}.html`);
   await mkdir(dirname(file), { recursive: true });
@@ -102,8 +121,8 @@ async function write(route, html) {
 }
 
 // modelo intacto: guardado na primeira execução após o build, para o script poder rodar de novo
-// sem herdar as tags da página inicial. Também serve de página de reserva (vercel.json) para
-// rotas não pré-renderizadas, como /pedido/:codigo.
+// sem herdar as tags da página inicial. Também serve de página de reserva (netlify.toml) para
+// rotas não pré-renderizadas, como /pedido/:codigo (regra "/* /_spa.html 200" do netlify.toml).
 const spa = join(dist, "_spa.html");
 if (!existsSync(spa)) await writeFile(spa, await readFile(join(dist, "index.html"), "utf8"));
 const template = await readFile(spa, "utf8");
@@ -120,8 +139,9 @@ const fixed = [
   { path: "/cookies", title: "Política de cookies", description: "O site da GK Mídias não usa cookies de rastreamento nem de publicidade.", body: "<h1>Política de cookies</h1><p>Este site não usa cookies de rastreamento, de análise de audiência nem de publicidade.</p>" },
   { path: "/autorizacao", title: "Autorização de imagem", description: "Termo digital de autorização de imagem para responsáveis por atletas, com protocolo.", body: "<h1>Autorização de imagem</h1>" },
 ];
+const preload = await heroPreload();
 for (const f of fixed) {
-  await write(f.path, page(template, { ...f, jsonLd: f.path === "/" ? { "@context": "https://schema.org", "@type": "Organization", name: BRAND, url: SITE || undefined, logo: abs("/mascote-gk.png") } : undefined }));
+  await write(f.path, page(template, { ...f, preload: f.path === "/" ? preload : undefined, jsonLd: f.path === "/" ? { "@context": "https://schema.org", "@type": "Organization", name: BRAND, url: SITE || undefined, logo: abs("/mascote-gk.png") } : undefined }));
   routes.push({ path: f.path });
 }
 

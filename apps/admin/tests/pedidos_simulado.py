@@ -111,7 +111,8 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=Sinal confirmado. A data está garantida.")
     pay = DB["payments"][0]
     ok(pay["kind"] == "deposit" and pay["amount_cents"] == 3000 and "Pix conferido" in pay["manual_note"], "sinal de R$ 30 registrado com a nota")
-    ok(pg.is_visible("text=Confirmar saldo recebido: R$"), "depois do sinal, mostra o saldo de 70%")
+    pg.wait_for_selector("text=Confirmar saldo recebido: R$", timeout=8000)
+    ok(True, "depois do sinal, mostra o saldo de 70%")
     pg.screenshot(path="pedido-detalhe.png", full_page=True)
 
     pg.click("button:has-text('Cancelar pedido')")

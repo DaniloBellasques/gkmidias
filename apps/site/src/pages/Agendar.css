@@ -631,3 +631,47 @@
 .accept.is-invalid {
   border-color: var(--danger);
 }
+
+/* CEP + número, lado a lado */
+.cep-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+/* atletas com número da camisa */
+.roster {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.roster legend {
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--paper);
+}
+.roster .hint {
+  margin: 0;
+}
+.roster-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 44px;
+  gap: 8px;
+}
+.roster-del {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--mist);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.roster-del:hover {
+  color: var(--paper);
+  border-color: var(--line-strong);
+}
+.roster-add {
+  justify-self: start;
+}

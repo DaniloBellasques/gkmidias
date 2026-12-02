@@ -1,10 +1,30 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "*",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+/**
+ * Deno.serve com CORS restrito: ALLOWED_ORIGIN aceita uma lista separada por vírgula
+ * (ex.: "https://gk-midias.netlify.app,https://gk-midias-studio.netlify.app").
+ * Origem fora da lista: a resposta sai sem Access-Control-Allow-Origin e o navegador a bloqueia.
+ * Sem ALLOWED_ORIGIN: libera qualquer origem (só para desenvolvimento).
+ */
+export function serve(handler: (req: Request) => Response | Promise<Response>): void {
+  Deno.serve(async (req) => {
+    const res = await handler(req);
+    const allowed = (env("ALLOWED_ORIGIN") ?? "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+    if (allowed.length) {
+      const origin = req.headers.get("Origin");
+      if (origin && allowed.includes(origin)) res.headers.set("Access-Control-Allow-Origin", origin);
+      else res.headers.delete("Access-Control-Allow-Origin");
+      res.headers.append("Vary", "Origin");
+    }
+    return res;
+  });
+}
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });

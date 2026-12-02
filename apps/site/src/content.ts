@@ -6,6 +6,28 @@ export const content = {
   // frase do site anterior (confirmada)
   tagline: "Fotografia e produção audiovisual para quem vive o esporte.",
   heroFallbackHeadline: "Cada jogo merece ser lembrado.",
+  /** Textos padrão da página inicial (briefing de 02/12/2026). O GK Studio pode trocar cada um. */
+  texts: {
+    hero_title: "Mais que fotografias. Histórias que o esporte escreve.",
+    hero_subtitle: "Transformamos a intensidade de cada partida em registros que eternizam a emoção, a dedicação e a essência de cada atleta.",
+    team_title: "Quem está por trás das lentes",
+    team_intro: "Cada partida carrega uma história. Nosso objetivo é transformar esses momentos em registros que transmitam emoção, dedicação e a essência de cada atleta.",
+    closing_title: "Sua próxima partida merece ser eternizada.",
+    closing_subtitle: "Escolha o serviço, informe o local e receba o orçamento na hora.",
+  } as Record<string, string>,
+  /** Equipe exibida enquanto o banco não está configurado (mesmos dados da migração 0009). */
+  team: [
+    { id: "kaique", name: "Kaique", role_label: "Fundador, fotografia e vídeo", bio: "Kaique criou a GK Mídias e trabalha com fotografia esportiva e vídeos de melhores momentos, em jogos de campo e de quadra, com foco em conteúdo que valorize quem está jogando.", instagram: null, photo: "/fotos/kaique-lente.jpg", alt: "Kaique, fundador da GK Mídias, segurando uma lente" },
+    {
+      id: "ana-clara",
+      name: "Ana Clara",
+      role_label: "Equipe GK Mídias",
+      bio: "Integrante da equipe GK Mídias, Ana Clara contribui para transformar momentos esportivos em experiências e registros que carregam a identidade da marca.",
+      instagram: null,
+      photo: "/fotos/ana-clara-lente.jpg",
+      alt: "Ana Clara, da equipe GK Mídias, segurando uma lente",
+    },
+  ],
   about: {
     title: "Quem está atrás da câmera",
     // modalidades citadas no site anterior (confirmadas)

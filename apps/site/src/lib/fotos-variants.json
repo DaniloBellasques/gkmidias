@@ -1,0 +1,217 @@
+{
+ "/fotos/ana-clara-gimbal.jpg": {
+  "width": 1707,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1707
+  ],
+  "base": "/fotos/r/ana-clara-gimbal"
+ },
+ "/fotos/ana-clara-lente.jpg": {
+  "width": 1707,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1707
+  ],
+  "base": "/fotos/r/ana-clara-lente"
+ },
+ "/fotos/ana-clara-retrato.jpg": {
+  "width": 1707,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1707
+  ],
+  "base": "/fotos/r/ana-clara-retrato"
+ },
+ "/fotos/arte-palmeiras-vasco.jpg": {
+  "width": 1080,
+  "height": 1950,
+  "widths": [
+   640,
+   960,
+   1080
+  ],
+  "base": "/fotos/r/arte-palmeiras-vasco"
+ },
+ "/fotos/arte-parceria.jpg": {
+  "width": 597,
+  "height": 599,
+  "widths": [
+   597
+  ],
+  "base": "/fotos/r/arte-parceria"
+ },
+ "/fotos/arte-santos-sao-paulo.jpg": {
+  "width": 1080,
+  "height": 1950,
+  "widths": [
+   640,
+   960,
+   1080
+  ],
+  "base": "/fotos/r/arte-santos-sao-paulo"
+ },
+ "/fotos/estadio-noite.jpg": {
+  "width": 1672,
+  "height": 941,
+  "widths": [
+   640,
+   960,
+   1280,
+   1672
+  ],
+  "base": "/fotos/r/estadio-noite"
+ },
+ "/fotos/ig-arte-bienvenido.jpg": {
+  "width": 512,
+  "height": 640,
+  "widths": [
+   512
+  ],
+  "base": "/fotos/r/ig-arte-bienvenido"
+ },
+ "/fotos/ig-arte-boas-vindas-puma.jpg": {
+  "width": 518,
+  "height": 640,
+  "widths": [
+   518
+  ],
+  "base": "/fotos/r/ig-arte-boas-vindas-puma"
+ },
+ "/fotos/ig-arte-elenco.jpg": {
+  "width": 512,
+  "height": 640,
+  "widths": [
+   512
+  ],
+  "base": "/fotos/r/ig-arte-elenco"
+ },
+ "/fotos/ig-arte-pedro-brandao.jpg": {
+  "width": 518,
+  "height": 640,
+  "widths": [
+   518
+  ],
+  "base": "/fotos/r/ig-arte-pedro-brandao"
+ },
+ "/fotos/ig-foto-beira-do-campo.jpg": {
+  "width": 480,
+  "height": 640,
+  "widths": [
+   480
+  ],
+  "base": "/fotos/r/ig-foto-beira-do-campo"
+ },
+ "/fotos/ig-foto-equipe-banco.jpg": {
+  "width": 480,
+  "height": 640,
+  "widths": [
+   480
+  ],
+  "base": "/fotos/r/ig-foto-equipe-banco"
+ },
+ "/fotos/ig-foto-futsal-quadra.jpg": {
+  "width": 480,
+  "height": 640,
+  "widths": [
+   480
+  ],
+  "base": "/fotos/r/ig-foto-futsal-quadra"
+ },
+ "/fotos/jogo-beach-tennis.jpg": {
+  "width": 448,
+  "height": 599,
+  "widths": [
+   448
+  ],
+  "base": "/fotos/r/jogo-beach-tennis"
+ },
+ "/fotos/jogo-futsal.jpg": {
+  "width": 448,
+  "height": 599,
+  "widths": [
+   448
+  ],
+  "base": "/fotos/r/jogo-futsal"
+ },
+ "/fotos/jogo-goleiro.jpg": {
+  "width": 448,
+  "height": 599,
+  "widths": [
+   448
+  ],
+  "base": "/fotos/r/jogo-goleiro"
+ },
+ "/fotos/jogo-premiacao.jpg": {
+  "width": 448,
+  "height": 461,
+  "widths": [
+   448
+  ],
+  "base": "/fotos/r/jogo-premiacao"
+ },
+ "/fotos/kaique-camera.jpg": {
+  "width": 1706,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1706
+  ],
+  "base": "/fotos/r/kaique-camera"
+ },
+ "/fotos/kaique-capuz.jpg": {
+  "width": 1706,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1706
+  ],
+  "base": "/fotos/r/kaique-capuz"
+ },
+ "/fotos/kaique-lente.jpg": {
+  "width": 1706,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1706
+  ],
+  "base": "/fotos/r/kaique-lente"
+ },
+ "/fotos/kaique-medalha.jpg": {
+  "width": 1706,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1706
+  ],
+  "base": "/fotos/r/kaique-medalha"
+ },
+ "/fotos/kaique-medalhas.jpg": {
+  "width": 1706,
+  "height": 2560,
+  "widths": [
+   640,
+   960,
+   1280,
+   1706
+  ],
+  "base": "/fotos/r/kaique-medalhas"
+ }
+}

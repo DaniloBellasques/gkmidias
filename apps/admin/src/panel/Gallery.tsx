@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BUCKET, friendly, publicUrl, supabase, type EventRow, type GalleryItem } from "../lib/sb";
-import { toWebJpeg } from "../lib/images";
+import { allPaths, uploadPhoto } from "../lib/images";
 import { ConfirmButton } from "./EventForm";
 
 type Job = { name: string; state: "fila" | "enviando" | "ok" | "erro"; msg?: string };
@@ -18,7 +18,7 @@ export function Gallery({ event, onCoverChange }: { event: EventRow; onCoverChan
   const load = useCallback(async () => {
     const { data, error } = await supabase!
       .from("event_media")
-      .select("sort, media:media_assets(id, storage_path, width, height, alt, is_public)")
+      .select("sort, media:media_assets(id, storage_path, width, height, alt, is_public, in_portfolio, variants)")
       .eq("event_id", event.id)
       .order("sort");
     if (error) return setError(friendly(error.message));
@@ -39,20 +39,9 @@ export function Gallery({ event, onCoverChange }: { event: EventRow; onCoverChan
     for (const [i, file] of files.entries()) {
       patch(i, { state: "enviando" });
       try {
-        const { blob, width, height } = await toWebJpeg(file);
-        const path = `eventos/${event.id}/${crypto.randomUUID()}.jpg`;
-        const up = await supabase!.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
-        if (up.error) throw new Error(up.error.message);
-        const m = await supabase!
-          .from("media_assets")
-          .insert({ kind: "photo", storage_path: path, width, height, alt: `Foto do jogo ${event.title}`, sport: event.sport, event_label: event.title, event_date: date, is_public: authorized })
-          .select("id")
-          .single();
-        if (m.error) {
-          await supabase!.storage.from(BUCKET).remove([path]);
-          throw new Error(m.error.message);
-        }
-        const mediaId = (m.data as { id: string }).id;
+        const { id: mediaId } = await uploadPhoto(file, `eventos/${event.id}`, {
+          alt: `Foto do jogo ${event.title}`, sport: event.sport, event_label: event.title, event_date: date, is_public: authorized,
+        });
         const link = await supabase!.from("event_media").insert({ event_id: event.id, media_id: mediaId, sort: ++sort });
         if (link.error) throw new Error(link.error.message);
         if (!cover && authorized) {
@@ -80,6 +69,12 @@ export function Gallery({ event, onCoverChange }: { event: EventRow; onCoverChan
     await load();
   }
 
+  async function togglePortfolio(it: GalleryItem) {
+    const { error } = await supabase!.from("media_assets").update({ in_portfolio: !it.media.in_portfolio }).eq("id", it.media.id);
+    if (error) return setError(friendly(error.message));
+    await load();
+  }
+
   async function move(index: number, dir: -1 | 1) {
     if (!items) return;
     const a = items[index], b = items[index + dir];
@@ -104,7 +99,7 @@ export function Gallery({ event, onCoverChange }: { event: EventRow; onCoverChan
       ? await supabase!.from("media_assets").delete().eq("id", it.media.id)
       : await supabase!.from("event_media").delete().eq("event_id", event.id).eq("media_id", it.media.id);
     if (r.error) return setError(friendly(r.error.message));
-    if (own) await supabase!.storage.from(BUCKET).remove([it.media.storage_path]);
+    if (own) await supabase!.storage.from(BUCKET).remove(allPaths(it.media.storage_path, it.media.variants));
     await load();
   }
 
@@ -171,6 +166,12 @@ export function Gallery({ event, onCoverChange }: { event: EventRow; onCoverChan
                   >
                     {it.media.is_public ? "Ocultar" : "Mostrar (autorizada)"}
                   </button>
+                  {it.media.is_public && (
+                    <button type="button" className="mini" aria-pressed={!!it.media.in_portfolio} onClick={() => void togglePortfolio(it)}
+                      title="Mostrar também no portfólio da página inicial">
+                      {it.media.in_portfolio ? "No portfólio ✓" : "Pôr no portfólio"}
+                    </button>
+                  )}
                   <ConfirmButton label="Remover" confirm="Confirmar" onConfirm={() => remove(it)} />
                 </span>
               </li>

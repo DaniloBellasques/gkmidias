@@ -24,7 +24,12 @@ function Tile({ it, i, className = "", onOpen }: { it: PortfolioItem; i: number;
   return (
     <div className={`expo-item ${className}`} style={{ viewTransitionName: `pf-${it.id}`, ["--ar" as string]: String(it.aspect) }}>
       <button className="expo-thumb" data-pf-id={it.id} onClick={onOpen} aria-label={`Ampliar: ${it.caption ?? it.media?.alt ?? it.slot ?? "foto"}`}>
-        <MediaFrame media={it.media} slot={it.slot} art={ARTS[i % ARTS.length]} mono={i !== 0} />
+        <MediaFrame
+          media={it.media}
+          slot={it.slot}
+          art={ARTS[i % ARTS.length]}
+          sizes={className.includes("is-feature") ? "(max-width: 768px) 100vw, 60vw" : "(max-width: 600px) 50vw, (max-width: 1100px) 33vw, 25vw"}
+        />
         {it.media?.kind === "video" && (
           <span className="expo-play" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M9 7v10l8-5z" /></svg>
@@ -82,6 +87,10 @@ export function Portfolio({
     [items, sport, sel],
   );
 
+  // destaque grande só quando a primeira foto tem resolução para ocupar ~60% da tela
+  const first = visible[0];
+  const lead = visible.length >= 3 && (!first?.media || (first.media.width ?? 0) >= 1600) ? 3 : 0;
+
   return (
     <section id={id} className="expo" aria-labelledby={`${id}-title`}>
       <Chalk variant="touchline" className="expo-chalk" />
@@ -123,15 +132,17 @@ export function Portfolio({
           <p className="t-lead">{items.length === 0 ? emptyText : "Nenhuma foto com esses filtros."}</p>
         ) : (
           <div className="expo-grid">
-            <div className="expo-lead">
-              {visible.slice(0, 3).map((it, i) => (
-                <Tile key={it.id} it={it} i={i} className={i === 0 ? "is-feature" : "is-side"} onOpen={() => setOpen(i)} />
-              ))}
-            </div>
-            {visible.length > 3 && (
+            {lead > 0 && (
+              <div className="expo-lead">
+                {visible.slice(0, 3).map((it, i) => (
+                  <Tile key={it.id} it={it} i={i} className={i === 0 ? "is-feature" : "is-side"} onOpen={() => setOpen(i)} />
+                ))}
+              </div>
+            )}
+            {visible.length > lead && (
               <div className="expo-masonry">
-                {visible.slice(3).map((it, j) => (
-                  <Tile key={it.id} it={it} i={j + 3} onOpen={() => setOpen(j + 3)} />
+                {visible.slice(lead).map((it, j) => (
+                  <Tile key={it.id} it={it} i={j + lead} onOpen={() => setOpen(j + lead)} />
                 ))}
               </div>
             )}
