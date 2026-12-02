@@ -1,0 +1,189 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+/** Só a chave pública (anon). Tudo que é sensível fica protegido por RLS e funções no servidor. */
+export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon, { auth: { persistSession: false } }) : null;
+export const isConfigured = supabase !== null;
+
+/** Pré-visualização: mostra molduras rotuladas onde entram as fotos reais. Nunca vai para produção. */
+export const previewFrames = import.meta.env.DEV && import.meta.env.VITE_PREVIEW_FRAMES === "true";
+
+export function mediaUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  if (path.startsWith("/") || path.startsWith("http")) return path; // pasta local /fotos ou URL completa
+  if (!supabase) return undefined;
+  return supabase.storage.from("media").getPublicUrl(path).data.publicUrl;
+}
+
+export interface PublicSettings {
+  businessName: string;
+  whatsapp: string | null;
+  instagram: string | null;
+  email: string | null;
+  banlekUrl: string | null;
+  minLeadDays: number;
+}
+
+export interface MediaAsset {
+  id: string;
+  kind: "photo" | "video";
+  storage_path: string;
+  poster_path: string | null;
+  width: number | null;
+  height: number | null;
+  alt: string;
+  caption: string | null;
+  sport: string | null;
+  event_label: string | null;
+  event_date: string | null;
+  athlete_id: string | null;
+  athlete_label: string | null;
+  featured: boolean;
+}
+
+export interface HeroSlide {
+  id: string;
+  headline: string;
+  subline: string | null;
+  focal_x: number;
+  focal_y: number;
+  media: MediaAsset;
+}
+
+export interface CatalogItem {
+  id: string;
+  kind: "service" | "product" | "package" | "addon";
+  name: string;
+  slug: string;
+  description: string | null;
+  category: string | null;
+  image_path: string | null;
+  model: "fixed" | "per_athlete" | "per_hour";
+  unit_cents: number;
+  min_charge_cents: number | null;
+  duration_minutes: number | null;
+  coverage_format: "package" | "single" | null;
+  iphone_option: boolean;
+  active: boolean;
+}
+
+export interface Sport {
+  id: string;
+  name: string;
+  categories: string[];
+}
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+function fail<T>(error: string): Result<T> {
+  return { ok: false, error };
+}
+
+const NOT_CONFIGURED = "O site ainda não está conectado ao banco de dados.";
+
+export async function getSettings(): Promise<Result<PublicSettings>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("get_public_settings");
+  return error ? fail(error.message) : { ok: true, data: data as PublicSettings };
+}
+
+export async function getHeroSlides(): Promise<Result<HeroSlide[]>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase
+    .from("hero_slides")
+    .select("id, headline, subline, focal_x, focal_y, media:media_assets(*)")
+    .eq("active", true)
+    .order("sort");
+  return error ? fail(error.message) : { ok: true, data: (data ?? []) as unknown as HeroSlide[] };
+}
+
+export async function getPortfolio(): Promise<Result<MediaAsset[]>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("media_assets").select("*").eq("is_public", true).order("sort").limit(120);
+  return error ? fail(error.message) : { ok: true, data: (data ?? []) as MediaAsset[] };
+}
+
+export async function getCatalog(): Promise<Result<{ items: CatalogItem[]; addons: { item_id: string; addon_id: string }[] }>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const [items, addons] = await Promise.all([
+    supabase.from("catalog_items").select("*").order("sort"),
+    supabase.from("item_addons").select("item_id, addon_id"),
+  ]);
+  if (items.error) return fail(items.error.message);
+  if (addons.error) return fail(addons.error.message);
+  return { ok: true, data: { items: items.data as CatalogItem[], addons: addons.data ?? [] } };
+}
+
+export async function getSports(): Promise<Result<Sport[]>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("sports").select("id, name, categories").order("sort");
+  return error ? fail(error.message) : { ok: true, data: (data ?? []) as Sport[] };
+}
+
+export type DayStatus = "available" | "check" | "full";
+export async function getAvailability(from: string, to: string): Promise<Result<Record<string, DayStatus>>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("get_availability", { from_date: from, to_date: to });
+  if (error) return fail(error.message);
+  const map: Record<string, DayStatus> = {};
+  for (const r of (data ?? []) as { day: string; status: DayStatus }[]) map[r.day] = r.status;
+  return { ok: true, data: map };
+}
+
+export interface TravelQuoteResponse {
+  status: "ok" | "pending" | "out_of_area";
+  travelQuoteId?: string;
+  resolvedAddress?: string;
+  oneWayKm?: number;
+  feeCents?: number;
+  reason?: string;
+}
+export async function quoteTravel(address: string): Promise<Result<TravelQuoteResponse>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.functions.invoke("travel-quote", { body: { address } });
+  if (error) return { ok: true, data: { status: "pending", reason: "Não foi possível calcular o deslocamento agora" } };
+  return { ok: true, data: data as TravelQuoteResponse };
+}
+
+export interface ServerQuote {
+  lines: { itemId: string; name: string; detail: string; amount: number; parentItemId?: string }[];
+  itemsSubtotal: number;
+  discount: number;
+  travel: number;
+  travelStatus: "ok" | "pending" | "out_of_area";
+  provisional: boolean;
+  total: number;
+  deposit: number;
+  balance: number;
+}
+export async function previewQuote(cart: unknown, travelQuoteId: string | null): Promise<Result<ServerQuote>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("quote_preview", { cart, travel_quote_id: travelQuoteId });
+  return error ? fail(error.message) : { ok: true, data: data as ServerQuote };
+}
+
+export async function submitBooking(payload: unknown): Promise<Result<{ code: string; token: string; quote: ServerQuote }>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("create_booking_request", { payload });
+  return error ? fail(error.message) : { ok: true, data: data as { code: string; token: string; quote: ServerQuote } };
+}
+
+export async function getOrder(code: string, token: string): Promise<Result<Record<string, unknown>>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("get_order_for_customer", { order_code: code, token });
+  return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };
+}
+
+export async function getActiveTerm(): Promise<Result<{ id: string; version: string; title: string; body_markdown: string } | null>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("consent_terms").select("id, version, title, body_markdown").eq("active", true).maybeSingle();
+  return error ? fail(error.message) : { ok: true, data };
+}
+
+export async function signConsent(payload: unknown): Promise<Result<Record<string, unknown>>> {
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.rpc("sign_consent", { payload, user_agent: navigator.userAgent });
+  return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };
+}

@@ -1,0 +1,145 @@
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
+import { formatBRL, ORDER_STATUS_LABEL, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, type OrderStatus, type ProductionStage } from "@gk/core";
+import { getOrder } from "../lib/api";
+import "./Agendar.css";
+import "./Pedido.css";
+
+interface Payment {
+  kind: "deposit" | "balance" | "other";
+  amount: number;
+  status: string;
+  pixCopyPaste: string | null;
+  pixQrBase64: string | null;
+  checkoutUrl: string | null;
+  expiresAt: string | null;
+  confirmedAt: string | null;
+}
+interface Order {
+  code: string;
+  status: OrderStatus;
+  format: "package" | "single";
+  eventDate: string;
+  startTime: string;
+  sport: string;
+  category: string;
+  team: string;
+  opponent: string | null;
+  championship: string;
+  venueName: string;
+  athletes: number | null;
+  total: number;
+  deposit: number;
+  balance: number;
+  travel: number;
+  travelStatus: string;
+  received: number;
+  stage: ProductionStage | null;
+  banlekAlbumUrl: string | null;
+  items: { name: string; detail: string; amount: number; isAddon: boolean }[];
+  payments: Payment[];
+  links: { label: string; url: string }[];
+}
+
+export function Pedido() {
+  const { code = "" } = useParams();
+  const [sp] = useSearchParams();
+  const token = sp.get("t") ?? "";
+  const [order, setOrder] = useState<Order | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = () => {
+    void getOrder(code, token).then((r) => (r.ok ? setOrder(r.data as unknown as Order) : setError(r.error)));
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [code, token]);
+
+  // atualiza sozinho enquanto há pagamento pendente (o webhook confirma em segundos)
+  useEffect(() => {
+    if (!order?.payments.some((p) => p.status === "pending")) return;
+    const t = setInterval(load, 8000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
+
+  if (error) return <div className="book wrap"><h1>Pedido não encontrado</h1><p className="lead">Confira o link recebido. Se o problema continuar, fale com a GK pelo WhatsApp.</p></div>;
+  if (!order) return <div className="book wrap" aria-busy="true" />;
+
+  const pending = order.payments.find((p) => p.status === "pending");
+  const outstanding = Math.max(0, order.total - order.received);
+  const stageIdx = order.stage ? PRODUCTION_STAGES.indexOf(order.stage) : -1;
+
+  return (
+    <div className="book wrap order">
+      <header className="book-head">
+        <p className="score order-code">{order.code}</p>
+        <h1>{ORDER_STATUS_LABEL[order.status]}</h1>
+        <p className="lead">
+          {order.team}{order.opponent && ` x ${order.opponent}`} — {order.eventDate.split("-").reverse().join("/")} às {order.startTime}, {order.venueName}
+        </p>
+      </header>
+
+      <div className="book-body">
+        <div className="stack">
+          {pending && (
+            <section className="pay" aria-labelledby="pay-title">
+              <h2 id="pay-title">Pague o {pending.kind === "deposit" ? "sinal" : "saldo"}: {formatBRL(pending.amount)}</h2>
+              {pending.pixQrBase64 && <img className="pay-qr" src={`data:image/png;base64,${pending.pixQrBase64}`} alt="QR Code Pix" width="220" height="220" />}
+              {pending.pixCopyPaste && (
+                <div className="pay-copy">
+                  <input className="input" readOnly value={pending.pixCopyPaste} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
+                  <button className="btn btn-primary" onClick={() => void navigator.clipboard.writeText(pending.pixCopyPaste!).then(() => setCopied(true))}>
+                    {copied ? "Código copiado" : "Copiar código Pix"}
+                  </button>
+                </div>
+              )}
+              {pending.expiresAt && <p className="hint">Válido até {new Date(pending.expiresAt).toLocaleString("pt-BR")}. A confirmação aparece aqui automaticamente.</p>}
+            </section>
+          )}
+
+          {order.status === "requested" && <p className="notice">A GK está conferindo a agenda. Você recebe a confirmação e o link do sinal pelo WhatsApp.</p>}
+
+          {stageIdx >= 0 && (
+            <section aria-labelledby="prod-title">
+              <h2 id="prod-title" className="sub">Produção</h2>
+              <ol className="track">
+                {PRODUCTION_STAGES.map((s, i) => (
+                  <li key={s} className={i < stageIdx ? "is-done" : i === stageIdx ? "is-current" : ""}>{PRODUCTION_STAGE_LABEL[s]}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {(order.links.length > 0 || order.banlekAlbumUrl) && (
+            <section aria-labelledby="mat-title">
+              <h2 id="mat-title" className="sub">Seu material</h2>
+              <ul className="links">
+                {order.links.map((l) => <li key={l.url}><a className="btn btn-ghost" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}
+                {order.banlekAlbumUrl && <li><a className="btn btn-ghost" href={order.banlekAlbumUrl} target="_blank" rel="noopener noreferrer">Álbum na Banlek</a></li>}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="quote">
+          <h2>Valores</h2>
+          <ul className="quote-lines">
+            {order.items.map((it, i) => (
+              <li key={i} className={it.isAddon ? "is-addon" : ""}>
+                <span>{it.name}<small>{it.detail}</small></span>
+                <span className="score">{formatBRL(it.amount)}</span>
+              </li>
+            ))}
+            <li><span>Deslocamento</span><span className="score">{order.travelStatus === "pending" ? "a calcular" : formatBRL(order.travel)}</span></li>
+          </ul>
+          <div className="quote-total"><span>Total</span><strong className="score">{formatBRL(order.total)}</strong></div>
+          <div className="quote-split">
+            <div><span>Pago</span><strong className="score">{formatBRL(order.received)}</strong></div>
+            <div><span>Em aberto</span><strong className="score">{formatBRL(outstanding)}</strong></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,266 @@
+-- Testes do banco GK Mídias. Cada bloco falha com exceção se a regra quebrar.
+-- Os valores abaixo são de TESTE, não preços reais da GK.
+\set QUIET on
+
+create or replace function pg_temp.expect_error(sql text, fragment text) returns void language plpgsql as $$
+begin
+  execute sql;
+  raise exception 'ESPERAVA ERRO (%) mas executou: %', fragment, sql;
+exception when others then
+  if sqlerrm like 'ESPERAVA ERRO%' then raise; end if;
+  if position(lower(fragment) in lower(sqlerrm)) = 0 then
+    raise exception 'Erro diferente do esperado. Esperava "%", veio "%"', fragment, sqlerrm;
+  end if;
+end $$;
+grant execute on function pg_temp.expect_error(text, text) to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------- dados de teste (como dono do banco)
+update public.travel_settings set per_km_cents = 150, free_km = 20, min_fee_cents = 3000, round_trip = true, max_km = 150, base_address = 'Base (teste)';
+insert into public.travel_exceptions (label, city, state, fixed_fee_cents) values ('Cidade isenta (teste)', 'Cidade Isenta', 'SP', 0);
+
+insert into public.catalog_items (id, kind, name, slug, model, unit_cents, min_charge_cents, duration_minutes, coverage_format) values
+  ('11111111-1111-4111-8111-111111111111', 'package', 'Cobertura (teste)', 'cobertura-teste', 'per_athlete', 4000, 20000, 120, 'package'),
+  ('22222222-2222-4222-8222-222222222222', 'addon',   'Vídeo (teste)',     'video-teste',     'fixed', 15000, null, null, null),
+  ('33333333-3333-4333-8333-333333333333', 'service', 'Arte (teste)',      'arte-teste',      'fixed', 5000, null, null, null),
+  ('44444444-4444-4444-8444-444444444444', 'service', 'Hora (teste)',      'hora-teste',      'per_hour', 12000, null, null, null);
+insert into public.catalog_items (id, kind, name, slug, model, unit_cents, active) values
+  ('55555555-5555-4555-8555-555555555555', 'service', 'Inativo (teste)', 'inativo-teste', 'fixed', 1000, false);
+insert into public.item_addons values ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
+
+insert into auth.users values ('aaaaaaaa-0000-4000-8000-000000000001', 'dono@teste'), ('aaaaaaaa-0000-4000-8000-000000000002', 'op@teste'), ('aaaaaaaa-0000-4000-8000-000000000003', 'qualquer@teste');
+insert into public.staff (id, user_id, name, role) values
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'Dono (teste)', 'owner'),
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000002', 'Operador (teste)', 'operator');
+
+insert into public.travel_quotes (id, address, city, state, lat, lng, one_way_km, one_way_minutes) values
+  ('cccccccc-0000-4000-8000-000000000040', 'Endereço 40 km', 'Outra', 'SP', -23.6, -46.5, 40, 45),
+  ('cccccccc-0000-4000-8000-000000000012', 'Endereço 12 km', 'Outra', 'SP', -23.6, -46.5, 12, 20),
+  ('cccccccc-0000-4000-8000-000000000151', 'Endereço longe', 'Outra', 'SP', -23.6, -46.5, 151, 120),
+  ('cccccccc-0000-4000-8000-0000000000e1', 'Endereço isento', 'Cidade Isenta', 'SP', -23.6, -46.5, 40, 45);
+
+-- ---------------------------------------------------------------- 1. sinal 30% / saldo 70%
+do $$
+declare r record;
+begin
+  select * into r from public.split_deposit(100000);
+  assert r.deposit = 30000 and r.balance = 70000, 'R$1.000 → R$300 + R$700';
+  select * into r from public.split_deposit(333);
+  assert r.deposit = 100 and r.balance = 233, '333 → 100 + 233 (mesmo resultado do TS)';
+  raise notice 'ok 1: sinal 30%% / saldo 70%%';
+end $$;
+
+-- ---------------------------------------------------------------- 2. deslocamento (mesmos casos do TS)
+do $$
+declare r record;
+begin
+  select * into r from public.compute_travel(8);   assert r.fee_cents = 0 and r.rule = 'franquia', 'franquia';
+  select * into r from public.compute_travel(12);  assert r.fee_cents = 3000 and r.rule = 'taxa_minima', 'taxa mínima';
+  select * into r from public.compute_travel(40);  assert r.fee_cents = 9000 and r.billable_km = 60, 'por km';
+  select * into r from public.compute_travel(151); assert r.status = 'out_of_area', 'fora da área';
+  select * into r from public.compute_travel(null); assert r.status = 'pending', 'sem distância → pendente';
+  select * into r from public.compute_travel(40, 'cidade isenta', 'sp'); assert r.fee_cents = 0 and r.rule = 'excecao', 'exceção';
+  raise notice 'ok 2: deslocamento';
+end $$;
+
+-- ---------------------------------------------------------------- 3. orçamento (mesmo caso do TS: total 74.000)
+do $$
+declare q jsonb;
+begin
+  q := public.compute_quote('[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10,"addonIds":["22222222-2222-4222-8222-222222222222"]},{"itemId":"33333333-3333-4333-8333-333333333333","quantity":2}]', 'cccccccc-0000-4000-8000-000000000040');
+  assert (q->>'itemsSubtotal')::int = 65000, 'subtotal ' || (q->>'itemsSubtotal');
+  assert (q->>'travel')::int = 9000, 'deslocamento';
+  assert (q->>'total')::int = 74000 and (q->>'deposit')::int = 22200 and (q->>'balance')::int = 51800, 'total/sinal/saldo';
+  q := public.compute_quote('[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":2}]', 'cccccccc-0000-4000-8000-000000000040');
+  assert (q->'lines'->0->>'amount')::int = 20000, 'valor mínimo';
+  q := public.compute_quote('[{"itemId":"44444444-4444-4444-8444-444444444444","quantity":1,"hours":2.5}]', null);
+  assert (q->'lines'->0->>'amount')::int = 30000 and (q->>'provisional')::boolean, 'por hora + provisório';
+  q := public.compute_quote('[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":2}]', 'cccccccc-0000-4000-8000-000000000040', 1000);
+  assert (q->>'discount')::int = 1000 and (q->>'total')::int = 18000, 'desconto só nos itens';
+  perform pg_temp.expect_error($q$select public.compute_quote('[{"itemId":"55555555-5555-4555-8555-555555555555","quantity":1}]')$q$, 'indisponível');
+  perform pg_temp.expect_error($q$select public.compute_quote('[{"itemId":"22222222-2222-4222-8222-222222222222","quantity":1}]')$q$, 'adicional');
+  perform pg_temp.expect_error($q$select public.compute_quote('[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1,"addonIds":["22222222-2222-4222-8222-222222222222"]}]')$q$, 'não se aplica');
+  perform pg_temp.expect_error($q$select public.compute_quote('[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]', 'cccccccc-0000-4000-8000-000000000151')$q$, 'fora da área');
+  perform pg_temp.expect_error($q$select public.compute_quote('[]')$q$, 'vazio');
+  raise notice 'ok 3: orçamento igual ao motor TS';
+end $$;
+
+-- ---------------------------------------------------------------- 4. visitante (anon)
+set role anon;
+do $$
+declare n int; r jsonb; code text; tok text; d date := current_date + 10;
+begin
+  perform pg_temp.expect_error('select count(*) from public.orders', 'permission denied');
+  perform pg_temp.expect_error('select count(*) from public.customers', 'permission denied');
+  perform pg_temp.expect_error('select count(*) from public.payments', 'permission denied');
+  perform pg_temp.expect_error('select count(*) from public.consent_records', 'permission denied');
+  perform pg_temp.expect_error('select count(*) from public.travel_settings', 'permission denied');
+  perform pg_temp.expect_error('select count(*) from public.staff', 'permission denied');
+  select count(*) into n from public.catalog_items;
+  assert n = 4, 'anon vê só os 4 itens ativos e públicos, viu ' || n;
+  perform pg_temp.expect_error($q$select public.compute_quote('[]', null, 5000)$q$, 'permission denied');
+  perform pg_temp.expect_error($q$select public.confirm_provider_payment('x','x','x',1,'{}')$q$, 'permission denied');
+  perform pg_temp.expect_error($q$select public.approve_order_date(gen_random_uuid(), '{}')$q$, 'permission denied');
+
+  r := public.create_booking_request(jsonb_build_object(
+    'date', d, 'format', 'package', 'athletes', 10, 'travelQuoteId', 'cccccccc-0000-4000-8000-000000000040',
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','opponent','Time B','championship','Copa Teste','venueName','Arena Teste','address','Rua de Teste, 100 - Cidade'),
+    'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10,"addonIds":["22222222-2222-4222-8222-222222222222"]}]'::jsonb,
+    'contact', jsonb_build_object('name','Responsável Teste','whatsapp','(11) 90000-0001','email','r@teste.com')));
+  code := r->>'code'; tok := r->>'token';
+  assert code ~ '^GK-[A-Z2-9]{6}$', 'código do pedido';
+  assert (r->'quote'->>'total')::int = 40000 + 15000 + 9000, 'total recalculado no servidor';
+
+  perform pg_temp.expect_error(format('select public.get_order_for_customer(%L, %L)', code, 'token-errado'), 'não encontrado');
+  r := public.get_order_for_customer(code, tok);
+  assert r->>'status' = 'requested' and (r->>'total')::int = 64000, 'cliente vê o próprio pedido';
+  assert not (r ? 'internalNotes') and not (r ? 'customerId'), 'sem campos internos';
+
+  -- dados inválidos são recusados no servidor
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
+    'date', d, 'format', 'package',
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10}]'::jsonb,
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'atletas');
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
+    'date', current_date, 'format', 'single',
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'não está disponível');
+  raise notice 'ok 4: visitante isolado; solicitação recalculada no servidor';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 5. usuário logado que NÃO é da equipe
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$
+declare n int;
+begin
+  select count(*) into n from public.orders; assert n = 0, 'não-equipe não vê pedidos';
+  select count(*) into n from public.customers; assert n = 0, 'não-equipe não vê clientes';
+  perform pg_temp.expect_error($q$select public.approve_order_date((select id from public.orders limit 1), array['bbbbbbbb-0000-4000-8000-000000000001'::uuid])$q$, 'restrito');
+  raise notice 'ok 5: login sem cadastro na equipe não acessa nada';
+end $$;
+
+-- ---------------------------------------------------------------- 6. equipe: aprovação, agenda e conflitos
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare o1 uuid; o2 uuid; ev uuid; n int;
+begin
+  select count(*) into n from public.orders; assert n = 1, 'operador vê pedidos';
+  select id into o1 from public.orders limit 1;
+  ev := public.approve_order_date(o1, array['bbbbbbbb-0000-4000-8000-000000000002'::uuid]);
+  assert (select status from public.orders where id = o1) = 'awaiting_deposit', 'aguardando sinal';
+  assert (select status from public.events where id = ev) = 'hold', 'reserva provisória';
+  assert (select upper(period) - lower(period) from public.events where id = ev) = interval '120 minutes' + interval '90 minutes', 'ida + jogo + volta';
+
+  -- segundo pedido no mesmo horário, mesma pessoa → conflito
+  insert into public.orders (code, access_token_hash, customer_id, format, sport, category, team, championship, venue_name, address,
+    event_date, start_time, duration_minutes, travel_status, items_subtotal_cents, travel_cents, total_cents, deposit_cents, balance_cents)
+  select 'GK-TESTE2', 'x', customer_id, 'single', 'Futebol', 'Sub-15', 'Time C', 'Copa', 'Arena', 'Rua', event_date, '10:00', 60, 'ok', 1000, 0, 1000, 300, 700
+  from public.orders where id = o1 returning id into o2;
+  perform pg_temp.expect_error(format('select public.approve_order_date(%L, array[%L::uuid])', o2, 'bbbbbbbb-0000-4000-8000-000000000002'), 'conflito de agenda');
+  -- outra pessoa da equipe pode cobrir
+  perform public.approve_order_date(o2, array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
+
+  -- operador não altera regra de deslocamento nem dá desconto
+  update public.travel_settings set per_km_cents = 1;
+  get diagnostics n = row_count; assert n = 0, 'operador não altera deslocamento';
+  perform pg_temp.expect_error(format('select public.reprice_order(%L, 1000, %L)', o1, 'teste'), 'responsável');
+  raise notice 'ok 6: agenda bloqueia conflito por pessoa; permissões por papel';
+exception when assert_failure then raise;
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 7. pagamento via webhook (service_role)
+set role service_role;
+do $$
+declare o public.orders; pid text := 'mp-teste-001'; res text;
+begin
+  select * into o from public.orders where status = 'awaiting_deposit' and code <> 'GK-TESTE2' limit 1;
+  insert into public.payments (order_id, kind, amount_cents, provider, provider_payment_id, expires_at)
+  values (o.id, 'deposit', o.deposit_cents, 'mercadopago', pid, now() + interval '1 day');
+
+  res := public.confirm_provider_payment('mercadopago', 'evt-errado', pid, o.deposit_cents - 1, '{}');
+  assert res = 'amount_mismatch', 'valor divergente não confirma';
+  assert (select status from public.orders where id = o.id) = 'awaiting_deposit', 'ainda aguardando';
+
+  res := public.confirm_provider_payment('mercadopago', 'evt-1', pid, o.deposit_cents, '{}');
+  assert res = 'confirmed', 'confirmou: ' || res;
+  res := public.confirm_provider_payment('mercadopago', 'evt-1', pid, o.deposit_cents, '{}');
+  assert res = 'duplicate', 'webhook repetido é ignorado';
+  assert (select status from public.orders where id = o.id) = 'confirmed', 'pedido confirmado';
+  assert (select status from public.events where order_id = o.id) = 'confirmed', 'data travada';
+  assert (select stage from public.deliverables where order_id = o.id) = 'event_scheduled', 'produção iniciada';
+  assert (select count(*) from public.notifications where order_id = o.id and template = 'booking_confirmed') = 1, 'notificação';
+  raise notice 'ok 7: só o provedor confirma; idempotente; valor conferido';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 8. produção e saldo
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare o uuid;
+begin
+  select id into o from public.orders where status = 'confirmed' limit 1;
+  perform pg_temp.expect_error(format('select public.move_production_stage(%L, %L)', o, 'delivered'), 'uma etapa');
+  perform public.move_production_stage(o, 'event_done');
+  perform public.move_production_stage(o, 'in_production');
+  perform public.move_production_stage(o, 'in_editing');
+  perform public.move_production_stage(o, 'finished');
+  perform public.move_production_stage(o, 'ready_for_delivery');
+  perform pg_temp.expect_error(format('select public.move_production_stage(%L, %L)', o, 'delivered'), 'saldo pendente');
+  perform pg_temp.expect_error(format('select public.register_manual_payment(%L, %L, 51800, %L)', o, 'balance', 'Pix conferido no extrato'), 'responsável');
+  perform pg_temp.expect_error(format('insert into public.payments (order_id, kind, amount_cents, status, provider) values (%L, %L, 1, %L, %L)', o, 'balance', 'confirmed', 'x'), 'permission denied');
+  raise notice 'ok 8: produção em etapas; entrega exige saldo quitado; pagamento não é inserido à mão';
+end $$;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare o public.orders;
+begin
+  select * into o from public.orders where status = 'confirmed' limit 1;
+  perform public.register_manual_payment(o.id, 'balance', o.balance_cents, 'Pix conferido no extrato (teste)');
+  perform public.move_production_stage(o.id, 'delivered');
+  assert (select status from public.orders where id = o.id) = 'completed', 'concluído';
+  raise notice 'ok 9: saldo manual pelo responsável; pedido concluído';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 10. disponibilidade
+do $$
+declare s text; d date := current_date + 20;
+begin
+  select status into s from public.get_availability(d, d); assert s = 'available', 'livre: ' || s;
+  insert into public.availability_blocks (period, reason) values (tstzrange((d::timestamp at time zone 'America/Sao_Paulo'), ((d + 1)::timestamp at time zone 'America/Sao_Paulo')), 'Folga (teste)');
+  select status into s from public.get_availability(d, d); assert s = 'full', 'bloqueado: ' || s;
+  select status into s from public.get_availability(current_date, current_date); assert s = 'full', 'hoje fora do prazo mínimo';
+  raise notice 'ok 10: disponibilidade respeita bloqueios e antecedência';
+end $$;
+
+-- ---------------------------------------------------------------- 11. autorização de imagem
+do $$
+begin
+  perform pg_temp.expect_error($q$update public.consent_terms set active = true$q$, 'revisão jurídica');
+end $$;
+update public.consent_terms set legal_reviewed = true, active = true; -- simula termo revisado
+set role anon;
+do $$
+declare r jsonb; term uuid;
+begin
+  select id into term from public.consent_terms;
+  perform pg_temp.expect_error(format($q$select public.sign_consent(%L::jsonb)$q$, jsonb_build_object('termVersionId', term, 'operationalConsent', false, 'marketingConsent', true,
+    'guardian', jsonb_build_object('name','Maria da Silva','cpf','529.982.247-25','relationship','mae','email','m@teste.com','whatsapp','11900000000'),
+    'athletes', '[{"name":"João Teste"}]'::jsonb)), 'aceitar o termo');
+  r := public.sign_consent(jsonb_build_object('termVersionId', term, 'operationalConsent', true, 'marketingConsent', false,
+    'guardian', jsonb_build_object('name','Maria da Silva','cpf','529.982.247-25','relationship','mae','email','m@teste.com','whatsapp','11900000000'),
+    'athletes', '[{"name":"João Teste"},{"name":"Ana Teste","jerseyNumber":"10"}]'::jsonb), 'teste');
+  assert r->>'protocol' ~ '^\d{8}-[A-Z2-9]{6}$', 'protocolo';
+  assert r->>'cpfMasked' = '***.982.247-**', 'CPF mascarado no comprovante';
+  assert jsonb_array_length(r->'athletes') = 2, 'dois atletas';
+  assert (r->>'marketingConsent')::boolean = false, 'divulgação independente';
+  perform pg_temp.expect_error('select count(*) from public.consent_records', 'permission denied');
+  raise notice 'ok 11: autorização com protocolo; dados protegidos';
+end $$;
+reset role;

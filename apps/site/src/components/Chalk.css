@@ -1,0 +1,25 @@
+.chalk {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.chalk path {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.chalk.is-in path {
+  transition: stroke-dashoffset 1.6s var(--ease-draw);
+  transition-delay: calc(var(--i) * 180ms);
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chalk path {
+    stroke-dashoffset: 0;
+    transition: none !important;
+  }
+}

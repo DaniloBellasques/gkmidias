@@ -1,0 +1,16 @@
+{
+  "name": "gk-midias",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:site": "pnpm --filter @gk/site dev",
+    "dev:admin": "pnpm --filter @gk/admin dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "db:test": "bash supabase/tests/run.sh"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}
