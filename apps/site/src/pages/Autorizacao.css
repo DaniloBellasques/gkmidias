@@ -63,7 +63,7 @@
   width: 20px;
   height: 20px;
   margin-top: 3px;
-  accent-color: var(--lime);
+  accent-color: var(--gold);
 }
 .check.is-locked {
   opacity: 0.55;

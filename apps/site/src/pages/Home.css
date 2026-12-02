@@ -27,7 +27,7 @@
   font-size: var(--t-sm);
 }
 .index-link:hover {
-  background: rgb(141 184 255 / 0.04);
+  background: rgb(159 180 211 / 0.04);
 }
 .index-arrow {
   position: absolute;
@@ -42,7 +42,7 @@
 }
 .index-link:hover .index-arrow {
   transform: translate(3px, -3px);
-  stroke: var(--lime);
+  stroke: var(--gold);
 }
 @media (max-width: 760px) {
   .index-link,
@@ -164,7 +164,7 @@
   stroke-width: 1.6;
 }
 .offer-link:hover {
-  border-color: var(--lime);
+  border-color: var(--gold);
   gap: 56px;
 }
 
@@ -212,7 +212,7 @@
   transition: background-color 0.35s;
 }
 .offer-card:hover {
-  background: rgb(141 184 255 / 0.04);
+  background: rgb(159 180 211 / 0.04);
 }
 .offer-thumb {
   display: block;
@@ -240,7 +240,7 @@
   transition: color 0.25s;
 }
 .offer-card:hover .offer-num {
-  color: var(--lime);
+  color: var(--gold);
 }
 .offer-name {
   font-family: var(--font-display);
@@ -535,7 +535,7 @@
   padding-block: clamp(120px, 16vw, 220px);
   text-align: center;
   background:
-    linear-gradient(to bottom, var(--navy-950) 0%, rgb(7 17 43 / 0.55) 30%, rgb(7 17 43 / 0.7) 75%, var(--black) 100%),
+    linear-gradient(to bottom, var(--navy-950) 0%, rgb(7 23 47 / 0.55) 30%, rgb(7 23 47 / 0.7) 75%, var(--black) 100%),
     url("/fotos/estadio-noite.jpg") center 40% / cover no-repeat,
     var(--navy-950);
 }

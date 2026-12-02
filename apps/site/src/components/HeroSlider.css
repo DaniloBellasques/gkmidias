@@ -91,8 +91,8 @@
   z-index: 3;
   pointer-events: none;
   background:
-    linear-gradient(to top, rgb(7 17 43 / 0.65), transparent 40%),
-    linear-gradient(to right, rgb(7 17 43 / 0.55), transparent 35%);
+    linear-gradient(to top, rgb(7 23 47 / 0.65), transparent 40%),
+    linear-gradient(to right, rgb(7 23 47 / 0.55), transparent 35%);
 }
 
 /* segunda foto sobreposta: o próximo slide */
@@ -135,7 +135,7 @@
 .hero-next-label {
   justify-self: start;
   color: var(--paper);
-  background: linear-gradient(var(--lime), var(--lime)) left bottom / 0 1px no-repeat;
+  background: linear-gradient(var(--gold), var(--gold)) left bottom / 0 1px no-repeat;
   transition: background-size 0.3s var(--ease-out);
 }
 .hero-next:hover .hero-next-label {
@@ -159,7 +159,7 @@
 .hero-title {
   font-size: clamp(3rem, 6vw, 6.4rem);
   max-width: 11ch;
-  text-shadow: 0 2px 30px rgb(7 17 43 / 0.6);
+  text-shadow: 0 2px 30px rgb(7 23 47 / 0.6);
   animation: hero-title-in 0.9s var(--ease-out) 0.2s both;
 }
 @keyframes hero-title-in {
@@ -227,7 +227,7 @@
 .hero-dot span {
   display: block;
   height: 2px;
-  background: rgb(242 244 248 / 0.2);
+  background: rgb(255 255 255 / 0.2);
   position: relative;
   overflow: hidden;
 }
@@ -235,12 +235,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--lime);
+  background: var(--gold);
   transform: scaleX(0);
   transform-origin: left;
 }
 .hero-dot:hover span {
-  background: rgb(242 244 248 / 0.45);
+  background: rgb(255 255 255 / 0.45);
 }
 .hero-dot.is-active span::after {
   transform: scaleX(1);

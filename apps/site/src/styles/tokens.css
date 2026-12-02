@@ -2,39 +2,40 @@
 @import "@fontsource-variable/manrope/index.css";
 
 :root {
-  /* ---------- cor ---------- */
-  --navy-950: #07112b; /* base */
-  --navy-900: #0c1a3f;
-  --navy-800: #13265a;
-  --black: #050608; /* sala do portfólio */
-  --graphite-900: #15181f;
-  --graphite-700: #2b303b;
-  --sky: #8db8ff; /* links, bordas ativas, ícones */
-  --lime: #c8f03c; /* só detalhes: ativo, foco, hover, ao vivo */
-  --paper: #f2f4f8;
-  --mist: #a3acbf;
-  --line: rgb(141 184 255 / 0.16);
-  --line-strong: rgb(242 244 248 / 0.28);
-  --chalk: rgb(242 244 248 / 0.55); /* linhas de cal */
-  --danger: #ff8a7a;
+  /* ---------- cor: azul predominante, dourado nos destaques ---------- */
+  --navy-950: #07172f; /* azul profundo — base */
+  --navy-900: #102b50; /* azul secundário — superfícies */
+  --navy-800: #183a65; /* azul complementar — camadas, hover */
+  --black: #050e1f; /* sala do portfólio: azul quase preto */
+  --graphite-900: #0b2140; /* painéis sobre a base */
+  --graphite-700: #183a65;
+  --gold: #c6a04a; /* destaque: botão principal, ativo, foco, números */
+  --gold-light: #e2c477; /* hover do dourado */
+  --sky: #9fb4d3; /* links e ícones: azul acinzentado, discreto */
+  --paper: #ffffff;
+  --mist: #aeb8c7; /* cinza neutro */
+  --line: rgb(174 184 199 / 0.16);
+  --line-strong: rgb(174 184 199 / 0.32);
+  --chalk: rgb(255 255 255 / 0.5); /* linhas de cal */
+  --danger: #ff9b8a;
 
   /* ---------- tipo ---------- */
   --font-display: "Archivo Variable", system-ui, sans-serif;
   --font-text: "Manrope Variable", system-ui, sans-serif;
 
   /* escala 1,25 a partir de 17px — 6 níveis */
-  --t-xs: 0.8rem; /* legendas, auxiliares */
+  --t-xs: 0.8rem;
   --t-sm: 0.875rem;
-  --t-base: 1.0625rem; /* texto */
-  --t-md: 1.33rem; /* subtítulos */
-  --t-lg: clamp(1.6rem, 2.6vw, 2.1rem); /* títulos de seção */
-  --t-xl: clamp(2.4rem, 5vw, 3.6rem); /* títulos de destaque */
-  --t-hero: clamp(3.2rem, 8.2vw, 7.6rem); /* só hero e chamada final */
+  --t-base: 1.0625rem;
+  --t-md: 1.33rem;
+  --t-lg: clamp(1.6rem, 2.6vw, 2.1rem);
+  --t-xl: clamp(2.4rem, 5vw, 3.6rem);
+  --t-hero: clamp(3.2rem, 8.2vw, 7.6rem);
 
   --gutter: clamp(20px, 4vw, 56px);
   --max: 1360px;
   --radius: 3px;
-  --cut: 34px; /* ângulo do K */
+  --cut: 34px;
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-inout: cubic-bezier(0.7, 0, 0.2, 1);

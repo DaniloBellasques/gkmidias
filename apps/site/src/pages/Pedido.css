@@ -1,6 +1,6 @@
 .order-code {
   font-size: 1.4rem;
-  color: var(--lime);
+  color: var(--gold);
   margin: 0;
 }
 .sub {
@@ -12,7 +12,7 @@
   gap: 18px;
   padding: 24px;
   background: var(--navy-900);
-  border-left: 3px solid var(--lime);
+  border-left: 3px solid var(--gold);
 }
 .pay h2 {
   font-size: var(--t-lg);
@@ -83,9 +83,9 @@
   font-weight: 700;
 }
 .track li.is-current::before {
-  background: var(--lime);
-  border-color: var(--lime);
-  box-shadow: 0 0 0 4px rgb(200 240 60 / 0.2);
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgb(198 160 74 / 0.2);
 }
 .links {
   list-style: none;
