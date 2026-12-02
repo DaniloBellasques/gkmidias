@@ -346,3 +346,18 @@ h4 {
   font-size: var(--t-md);
   line-height: 1.5;
 }
+
+/* resumo em texto gerado na pré-renderização (o React substitui ao carregar) */
+.prerender {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 140px 24px;
+  color: var(--mist);
+}
+.prerender h1 {
+  color: var(--paper);
+  font-size: 2.4rem;
+}
+.prerender a {
+  color: var(--gold);
+}

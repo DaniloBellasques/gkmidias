@@ -12,7 +12,7 @@ export interface HeadData {
   jsonLd?: Record<string, unknown>;
 }
 
-export const SITE_NAME = "GK Mídia";
+export const SITE_NAME = "GK Mídias";
 export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
 function setMeta(attr: "name" | "property", key: string, value: string | undefined) {

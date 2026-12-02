@@ -48,7 +48,7 @@ export function Evento() {
             location: ev.venue_name ? { "@type": "Place", name: ev.venue_name, address: ev.city ?? undefined } : undefined,
             competitor: [ev.home, ev.away].filter(Boolean).map((t) => ({ "@type": "SportsTeam", name: t!.name })),
             image: ev.cover ? abs(mediaUrl(ev.cover.storage_path)) : undefined,
-            organizer: { "@type": "Organization", name: "GK Mídia" },
+            organizer: { "@type": "Organization", name: "GK Mídias" },
           },
         }
       : state === null
@@ -88,7 +88,7 @@ export function Evento() {
     );
 
   const upcoming = isUpcoming(ev);
-  const wa = settings?.whatsapp ? waLink(settings.whatsapp, `Olá, GK Mídia! Vi o evento "${ev.title}" no site.`) : null;
+  const wa = settings?.whatsapp ? waLink(settings.whatsapp, `Olá, GK Mídias! Vi o evento "${ev.title}" no site.`) : null;
 
   return (
     <>

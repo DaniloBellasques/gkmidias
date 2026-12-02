@@ -59,7 +59,8 @@ Para ver o layout antes de ter fotos: `VITE_PREVIEW_FRAMES=true pnpm dev:site` m
 | `ALLOWED_ORIGIN` | Domínio do site (CORS) |
 
 6. **Agendamentos do banco:** com Supabase Cron, chame `select public.expire_holds()` a cada 15 minutos e a função `notify` a cada minuto.
-7. **Vercel:** dois projetos, um apontando para `apps/site` e outro para `apps/admin`, com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+7. **Vercel:** dois projetos, um apontando para `apps/site` e outro para `apps/admin`, com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. No site, defina também `VITE_SITE_URL` (endereço final, ex.: `https://gkmidias.com.br`): sem ela as prévias de compartilhamento e o `sitemap.xml` ficam incompletos.
+8. **Páginas para Google e WhatsApp:** o build do site roda `scripts/prerender.mjs`, que lê os eventos, equipes e campeonatos **publicados** e gera um HTML próprio para cada um (título, descrição, imagem de prévia, dados estruturados), além de `sitemap.xml` e `robots.txt`. Como isso acontece no build, crie um *Deploy Hook* no projeto do site na Vercel (Settings → Git → Deploy Hooks) e chame a URL dele depois de publicar ou editar um evento — o site é reconstruído em cerca de um minuto. Enquanto não reconstrói, a página do evento já funciona normalmente; só a prévia de compartilhamento fica com a imagem padrão.
 
 > Atenção: no Supabase, toda função nova nasce executável pelo público. Em migrações futuras, sempre `revoke execute ... from anon, authenticated` e libere só o necessário (veja `20261201000004_security.sql`).
 

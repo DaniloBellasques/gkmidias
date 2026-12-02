@@ -17,7 +17,7 @@ export function Eventos() {
 
   useHead({
     title: "Agenda e galerias",
-    description: "Jogos cobertos pela GK Mídia: encontre a galeria do seu jogo, compre suas fotos e veja os próximos eventos.",
+    description: "Jogos cobertos pela GK Mídias: encontre a galeria do seu jogo, compre suas fotos e veja os próximos eventos.",
     path: "/eventos",
   });
 

@@ -39,7 +39,7 @@ export function Grupo({ kind }: { kind: "equipe" | "campeonato" }) {
     data
       ? {
           title: data.name,
-          description: `${data.events.length} jogo${data.events.length === 1 ? "" : "s"} ${kind === "equipe" ? "da equipe" : "do campeonato"} cobertos pela GK Mídia, com galerias de fotos.`,
+          description: `${data.events.length} jogo${data.events.length === 1 ? "" : "s"} ${kind === "equipe" ? "da equipe" : "do campeonato"} cobertos pela GK Mídias, com galerias de fotos.`,
           image: data.cover ? mediaUrl(data.cover.storage_path) : "/fotos/estadio-noite.jpg",
           path,
           jsonLd: { "@context": "https://schema.org", "@type": kind === "equipe" ? "SportsTeam" : "SportsEvent", name: data.name },
