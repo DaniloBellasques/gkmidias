@@ -87,7 +87,7 @@ end $$;
 -- ---------------------------------------------------------------- 4. visitante (anon)
 set role anon;
 do $$
-declare n int; r jsonb; code text; tok text; d date := current_date + 10;
+declare n int; r jsonb; code text; tok text; d date := (now() at time zone 'America/Sao_Paulo')::date + 10;
 begin
   perform pg_temp.expect_error('select count(*) from public.orders', 'permission denied');
   perform pg_temp.expect_error('select count(*) from public.customers', 'permission denied');
@@ -122,7 +122,7 @@ begin
     'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10}]'::jsonb,
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'atletas');
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
-    'date', current_date, 'format', 'single',
+    'date', (now() at time zone 'America/Sao_Paulo')::date, 'format', 'single',
     'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
     'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'não está disponível');
@@ -230,12 +230,12 @@ reset role;
 
 -- ---------------------------------------------------------------- 10. disponibilidade
 do $$
-declare s text; d date := current_date + 20;
+declare s text; d date := (now() at time zone 'America/Sao_Paulo')::date + 20;
 begin
   select status into s from public.get_availability(d, d); assert s = 'available', 'livre: ' || s;
   insert into public.availability_blocks (period, reason) values (tstzrange((d::timestamp at time zone 'America/Sao_Paulo'), ((d + 1)::timestamp at time zone 'America/Sao_Paulo')), 'Folga (teste)');
   select status into s from public.get_availability(d, d); assert s = 'full', 'bloqueado: ' || s;
-  select status into s from public.get_availability(current_date, current_date); assert s = 'full', 'hoje fora do prazo mínimo';
+  select status into s from public.get_availability((now() at time zone 'America/Sao_Paulo')::date, (now() at time zone 'America/Sao_Paulo')::date); assert s = 'full', 'hoje fora do prazo mínimo';
   raise notice 'ok 10: disponibilidade respeita bloqueios e antecedência';
 end $$;
 
@@ -262,5 +262,55 @@ begin
   assert (r->>'marketingConsent')::boolean = false, 'divulgação independente';
   perform pg_temp.expect_error('select count(*) from public.consent_records', 'permission denied');
   raise notice 'ok 11: autorização com protocolo; dados protegidos';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 12. eventos públicos (Etapa 2)
+insert into public.media_assets (id, kind, storage_path, alt, is_public) values
+  ('dddddddd-0000-4000-8000-000000000001', 'photo', 'teste/publica.jpg', 'Foto pública (teste)', true),
+  ('dddddddd-0000-4000-8000-000000000002', 'photo', 'teste/privada.jpg', 'Foto privada (teste)', false);
+insert into public.teams (id, slug, name, is_public) values
+  ('eeeeeeee-0000-4000-8000-000000000001', 'time-a-teste', 'Time A (teste)', true),
+  ('eeeeeeee-0000-4000-8000-000000000002', 'time-oculto-teste', 'Time oculto (teste)', false);
+insert into public.championships (id, slug, name, is_public) values ('ffffffff-0000-4000-8000-000000000001', 'copa-teste-2026', 'Copa Teste 2026', true);
+insert into public.public_events (id, slug, title, starts_at, championship_id, home_team_id, status, order_id, banlek_album_url) values
+  ('abababab-0000-4000-8000-000000000001', 'final-copa-teste', 'Final da Copa Teste', now() - interval '2 days', 'ffffffff-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', 'published', (select id from public.orders limit 1), 'https://banlek.com/album-teste'),
+  ('abababab-0000-4000-8000-000000000002', 'rascunho-teste', 'Evento em rascunho', now() + interval '5 days', null, null, 'draft', null, null);
+insert into public.event_media values
+  ('abababab-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000001', 1),
+  ('abababab-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000002', 2),
+  ('abababab-0000-4000-8000-000000000002', 'dddddddd-0000-4000-8000-000000000001', 1);
+
+do $$
+begin
+  assert (select published_at is not null from public.public_events where slug = 'final-copa-teste'), 'data de publicação registrada';
+  perform pg_temp.expect_error($q$insert into public.teams (slug, name) values ('Slug Inválido', 'x')$q$, 'check');
+  perform pg_temp.expect_error($q$insert into public.public_events (slug, title, starts_at, banlek_album_url) values ('x-1', 'x', now(), 'http://inseguro')$q$, 'check');
+end $$;
+
+set role anon;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.public_events; assert n = 1, 'visitante vê só o evento publicado: ' || n;
+  select count(*) into n from public.event_media; assert n = 1, 'galeria pública: só foto pública de evento publicado: ' || n;
+  select count(*) into n from public.teams; assert n = 1, 'equipe oculta não aparece';
+  select count(*) into n from public.championships; assert n = 1, 'campeonato público';
+  perform pg_temp.expect_error('select order_id from public.public_events', 'permission denied');
+  perform pg_temp.expect_error($q$insert into public.public_events (slug, title, starts_at) values ('invasor', 'x', now())$q$, 'permission denied');
+  perform pg_temp.expect_error($q$update public.public_events set title = 'x'$q$, 'permission denied');
+  raise notice 'ok 12: eventos públicos — rascunho, foto privada e pedido interno ficam ocultos';
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare n int;
+begin
+  select count(*) into n from public.public_events; assert n = 2, 'equipe vê rascunhos';
+  insert into public.teams (slug, name) values ('time-b-teste', 'Time B (teste)');
+  update public.public_events set status = 'published' where slug = 'rascunho-teste';
+  raise notice 'ok 13: equipe cadastra e publica eventos';
 end $$;
 reset role;
