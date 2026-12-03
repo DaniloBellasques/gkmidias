@@ -6,6 +6,8 @@
 [build]
   command = "pnpm --filter @gk/site build"
   publish = "dist"
+  # só reconstrói quando muda este app, o pacote comum ou as dependências (cada deploy de produção gasta créditos)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../packages ../../pnpm-lock.yaml"
 
 [build.environment]
   NODE_VERSION = "22"
