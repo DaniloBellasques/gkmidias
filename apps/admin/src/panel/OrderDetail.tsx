@@ -10,7 +10,9 @@ type Order = {
   opponent: string | null; championship: string; venue_name: string; address: string; event_date: string; start_time: string;
   athletes_count: number | null; travel_status: "ok" | "pending" | "out_of_area"; items_subtotal_cents: number; discount_cents: number;
   travel_cents: number; total_cents: number; deposit_cents: number; balance_cents: number; customer_notes: string | null;
-  terms_version: string | null; terms_accepted_at: string | null;
+  terms_version: string | null; terms_accepted_at: string | null; duration_minutes: number;
+  travel_one_way_km: number | null; travel_one_way_minutes: number | null;
+  roster: { athlete: { name: string; jersey_number: string | null } | null }[];
   customer: { name: string; whatsapp: string; email: string | null } | null;
 };
 type Item = { name: string; detail: string; amount_cents: number; parent_id: string | null };
@@ -38,7 +40,7 @@ export function OrderDetail() {
 
   const load = useCallback(async () => {
     const [a, b, c, d, e, f] = await Promise.all([
-      supabase!.from("orders").select("*, customer:customers(name, whatsapp, email)").eq("id", id).maybeSingle(),
+      supabase!.from("orders").select("*, customer:customers(name, whatsapp, email), roster:order_athletes(athlete:athletes(name, jersey_number))").eq("id", id).maybeSingle(),
       supabase!.from("order_items").select("name, detail, amount_cents, parent_id").eq("order_id", id).order("sort"),
       supabase!.from("payments").select("id, kind, amount_cents, status, provider, manual_note, confirmed_at, created_at").eq("order_id", id).order("created_at"),
       supabase!.from("order_status_history").select("id, to_status, note, changed_at").eq("order_id", id).order("id", { ascending: false }),
@@ -93,10 +95,12 @@ export function OrderDetail() {
         <div className="card">
           <h2>Jogo</h2>
           <dl className="dl">
-            <dt>Data</dt><dd>{fmtDay(o.event_date)} às {o.start_time.slice(0, 5)}</dd>
+            <dt>Horário do jogo</dt><dd>{fmtDay(o.event_date)} às <strong>{o.start_time.slice(0, 5)}</strong> <small className="muted">(horário de Brasília)</small></dd>
+            <dt>Período reservado</dt><dd>{reserved(o)}</dd>
             <dt>Jogo</dt><dd>{o.sport}, {o.category} — {o.championship}</dd>
             <dt>Local</dt><dd>{o.venue_name}<br /><span className="muted">{o.address}</span></dd>
             <dt>Formato</dt><dd>{o.format === "package" ? `Pacote${o.athletes_count ? `, ${o.athletes_count} atleta(s)` : ""}` : "Avulso"}</dd>
+            {o.roster?.length > 0 && <><dt>Atletas</dt><dd><ul className="roster">{o.roster.filter((r) => r.athlete).map((r, i) => <li key={i}>{r.athlete!.name}{r.athlete!.jersey_number ? <> · camisa <strong>{r.athlete!.jersey_number}</strong></> : null}</li>)}</ul></dd></>}
             {o.customer_notes && <><dt>Observações</dt><dd>{o.customer_notes}</dd></>}
           </dl>
         </div>
@@ -113,7 +117,7 @@ export function OrderDetail() {
           <h2>Valores</h2>
           <ul className="lines">
             {items.map((it, i) => <li key={i} className={it.parent_id ? "is-addon" : ""}><span>{it.name}<small className="muted"> {it.detail}</small></span><span>{formatBRL(it.amount_cents)}</span></li>)}
-            <li><span>Deslocamento</span><span>{o.travel_status === "pending" ? "a calcular" : formatBRL(o.travel_cents)}</span></li>
+            <li><span>Deslocamento{o.travel_one_way_km != null && <small className="muted"> {String(o.travel_one_way_km).replace(".", ",")} km, {o.travel_one_way_minutes} min (ida)</small>}</span><span>{o.travel_status === "pending" ? "a calcular" : o.travel_status === "out_of_area" ? "fora da área" : formatBRL(o.travel_cents)}</span></li>
             {o.discount_cents > 0 && <li><span>Desconto</span><span>− {formatBRL(o.discount_cents)}</span></li>}
             <li className="total"><span>Total</span><span>{formatBRL(o.total_cents)}</span></li>
             <li><span>Sinal (30%)</span><span>{formatBRL(o.deposit_cents)}</span></li>
@@ -162,7 +166,7 @@ export function OrderDetail() {
               Gerar link do pedido
             </button>
           )}
-          {!SITE_URL && <small className="muted">Defina VITE_SITE_URL no Admin para o link sair com o endereço completo.</small>}
+          {!SITE_URL && <small className="muted">Defina VITE_SITE_URL no Studio para o link sair com o endereço completo.</small>}
         </div>
       )}
 
@@ -251,4 +255,14 @@ function Cancel({ owner, busy, refundUntil, refundHours, paid, onCancel }: {
       </div>
     </div>
   );
+}
+
+/** Jogo + partidas (+ deslocamento de ida e volta), no relógio de São Paulo — o mesmo período que vai para a agenda. */
+function reserved(o: { start_time: string; duration_minutes: number; travel_one_way_minutes: number | null }): string {
+  const [h, m] = o.start_time.split(":").map(Number);
+  const start = h * 60 + m;
+  const t = o.travel_one_way_minutes ?? 0;
+  const f = (x: number) => `${String(Math.floor((((x % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((x % 60) + 60) % 60).padStart(2, "0")}`;
+  const dur = o.duration_minutes % 60 ? `${Math.floor(o.duration_minutes / 60)} h ${o.duration_minutes % 60} min` : `${o.duration_minutes / 60} h`;
+  return `${f(start - t)} às ${f(start + o.duration_minutes + t)} (cobertura de ${dur}${t ? `, mais ${t} min de deslocamento em cada sentido` : ""})`;
 }

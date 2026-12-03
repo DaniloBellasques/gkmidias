@@ -117,3 +117,17 @@
 .policy .btn {
   justify-self: start;
 }
+
+.pay-qr {
+  margin: 0;
+  width: min(220px, 100%);
+  padding: 10px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.pay-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

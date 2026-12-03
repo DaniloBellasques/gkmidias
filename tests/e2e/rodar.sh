@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Roda todos os testes ponta a ponta: cada roteiro com banco novo (migrações 0001 em diante),
+# a ponte (ponte.mjs) e os dois aplicativos construídos para falar com ela.
+# Uso: bash tests/e2e/rodar.sh            (todos)
+#      bash tests/e2e/rodar.sh horario    (só um)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+E2E="$ROOT/tests/e2e"
+cd "$E2E"
+[ -d node_modules ] || npm install --silent
+
+export VITE_SUPABASE_URL=http://localhost:54400 VITE_SUPABASE_ANON_KEY=teste VITE_SITE_URL=http://localhost:5177
+echo "== construindo site e Studio para a ponte de teste"
+(cd "$ROOT/apps/site" && npx vite build --outDir /tmp/site-e2e --emptyOutDir >/tmp/e2e-site.log 2>&1) || { echo "falha no build do site"; exit 1; }
+(cd "$ROOT/apps/admin" && npx vite build --outDir /tmp/admin-e2e --emptyOutDir >/tmp/e2e-admin.log 2>&1) || { echo "falha no build do Studio"; exit 1; }
+pkill -f "vite preview" 2>/dev/null; sleep 0.5
+(cd "$ROOT/apps/site" && nohup npx vite preview --outDir /tmp/site-e2e --port 5177 --strictPort >/tmp/e2e-prev-site.log 2>&1 &)
+(cd "$ROOT/apps/admin" && nohup npx vite preview --outDir /tmp/admin-e2e --port 5190 --strictPort >/tmp/e2e-prev-admin.log 2>&1 &)
+
+ALL=(contratacao horario studio_cms pedidos_studio seguranca identidade)
+[ $# -gt 0 ] && ALL=("$@")
+declare -A RES
+for t in "${ALL[@]}"; do
+  bash "$E2E/db.sh" >/tmp/e2e-db.log 2>&1 || { echo "falha ao criar o banco"; exit 1; }
+  pkill -f ponte.mjs 2>/dev/null; sleep 0.3
+  (nohup node "$E2E/ponte.mjs" >/tmp/e2e-ponte.log 2>&1 &)
+  sleep 1.5
+  echo; echo "================ $t"
+  if python3 "$E2E/$t.py" > "/tmp/e2e-$t.log" 2>&1; then RES[$t]="passou"; else RES[$t]="FALHOU"; fi
+  grep -E "^(ok|FALHA)" "/tmp/e2e-$t.log" | awk '{print $1}' | sort | uniq -c | tr '\n' ' '; echo
+  grep -E "^FALHA|Traceback|Error" "/tmp/e2e-$t.log" | head -5
+done
+echo; echo "================ resumo"
+fail=0
+for t in "${ALL[@]}"; do echo "$t: ${RES[$t]}"; [ "${RES[$t]}" = "passou" ] || fail=1; done
+exit $fail

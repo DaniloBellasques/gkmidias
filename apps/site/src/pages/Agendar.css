@@ -675,3 +675,27 @@
 .roster-add {
   justify-self: start;
 }
+
+/* horário do jogo no resumo */
+.quote-when {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold);
+  background: rgb(198 160 74 / 0.08);
+  display: grid;
+  gap: 2px;
+}
+.quote-when small {
+  color: var(--mist);
+  font-size: var(--t-xs);
+}
+
+/* espaço fixo para a linha do deslocamento (sem pulo de layout durante o cálculo) */
+.travel {
+  min-height: 1.5em;
+  margin: 0;
+}
+p.error.travel {
+  padding-top: 0;
+  padding-bottom: 0;
+}

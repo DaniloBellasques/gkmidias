@@ -90,13 +90,15 @@ export function MediaFrame({ media, slot, art = "line", ratio, className = "", f
         fetchPriority={eager ? "high" : undefined}
         decoding={eager ? "sync" : "async"}
         style={style}
+        // falha de rede ou arquivo removido: esconde o ícone de imagem quebrada e deixa o fundo da moldura
+        onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
       />
     );
-    if (!src.avif) return img;
+    if (!src.avif && !src.webp) return img;
     return (
       <picture className="mf-pic">
-        <source type="image/avif" srcSet={src.avif} sizes={sizes} />
-        <source type="image/webp" srcSet={src.webp} sizes={sizes} />
+        {src.avif && <source type="image/avif" srcSet={src.avif} sizes={sizes} />}
+        {src.webp && <source type="image/webp" srcSet={src.webp} sizes={sizes} />}
         {img}
       </picture>
     );

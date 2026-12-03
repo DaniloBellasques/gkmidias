@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { friendly, SITE_URL, supabase, type Championship, type EventRow, type Team } from "../lib/sb";
 import { isSlug, slugify } from "../lib/slug";
 import { Status } from "./Events";
-import { Gallery } from "./Gallery";
+import { eventAdapter, MediaLibrary } from "./MediaLibrary";
+import { MEDIA_COLS, removeMedia, type Media } from "../lib/media";
 
 type Form = {
   title: string; slug: string; sport: string; category: string; starts_at: string; venue_name: string; city: string;
@@ -105,6 +106,9 @@ export function EventForm() {
   async function remove() {
     if (!ev) return;
     setBusy(true);
+    // fotos enviadas para esta galeria saem junto (cadastro e arquivos), sem deixar arquivo órfão no Storage
+    const own = await supabase!.from("media_assets").select(MEDIA_COLS).like("storage_path", `eventos/${ev.id}/%`);
+    for (const m of (own.data ?? []) as unknown as Media[]) await removeMedia(m).catch(() => undefined);
     const { error } = await supabase!.from("public_events").delete().eq("id", ev.id);
     setBusy(false);
     if (error) return setError(friendly(error.message));
@@ -185,7 +189,7 @@ export function EventForm() {
         </div>
       </form>
 
-      {ev ? <Gallery event={ev} onCoverChange={(cover) => setEv({ ...ev, cover_media_id: cover })} /> : <p className="muted gallery-hint">Salve o evento para enviar as fotos.</p>}
+      {ev ? <EventGallery ev={ev} onCover={(cover) => setEv({ ...ev, cover_media_id: cover })} /> : <p className="muted gallery-hint">Salve o evento para enviar as fotos.</p>}
     </section>
   );
 }
@@ -247,5 +251,17 @@ export function ConfirmButton({ label, confirm, onConfirm, disabled }: { label: 
     <button type="button" className={`btn-danger ${armed ? "is-armed" : ""}`} disabled={disabled} onClick={() => (armed ? void onConfirm() : setArmed(true))}>
       {armed ? confirm : label}
     </button>
+  );
+}
+
+/** Galeria do evento com o mesmo gerenciador de fotos do "Gerenciar Site" (rascunho privado → publicar). */
+function EventGallery({ ev, onCover }: { ev: EventRow; onCover: (id: string | null) => void }) {
+  const cb = useRef(onCover);
+  cb.current = onCover;
+  // o adaptador só muda quando muda o evento ou a capa
+  const adapter = useMemo(() => eventAdapter(ev, (id) => cb.current(id)), [ev.id, ev.title, ev.sport, ev.starts_at, ev.cover_media_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <MediaLibrary adapter={adapter} title="Fotos do evento"
+      help={ev.status === "published" ? "Fotos publicadas aparecem na página do evento. A primeira publicada pode virar a capa." : "O evento está como rascunho: as fotos publicadas aparecem quando o evento for publicado."} />
   );
 }

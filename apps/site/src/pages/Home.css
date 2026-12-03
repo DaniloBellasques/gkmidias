@@ -658,8 +658,8 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(20px, 3vw, 40px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 28px);
 }
 .team-card {
   display: grid;
@@ -693,9 +693,43 @@
   font-size: var(--t-sm);
   font-weight: 600;
 }
-.team-card .t-body {
-  margin: 4px 0 0;
+.team-text {
+  margin-top: clamp(40px, 5vw, 64px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+.team-bios {
+  display: grid;
+  gap: 16px;
+}
+.team-bios p {
+  margin: 0;
+  max-width: 58ch;
+}
+.team-bio-name {
+  color: var(--paper);
+}
+.team-quote {
+  margin: 0;
+  padding-left: 24px;
+  border-left: 3px solid var(--gold);
   max-width: 52ch;
+}
+.team-quote blockquote {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.9);
+}
+.team-quote figcaption {
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 80%;
+  font-size: 1.25rem;
+  color: var(--gold);
 }
 .team-ig {
   color: var(--sky);
@@ -717,10 +751,15 @@
   font-size: 2.4rem;
   line-height: 1;
 }
-@media (max-width: 700px) {
+@media (max-width: 1000px) {
   .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-text {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 700px) {
   .team-facts {
     grid-template-columns: 1fr 1fr;
   }

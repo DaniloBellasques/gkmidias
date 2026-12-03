@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getHeroSlides, getPortfolio, type MediaAsset } from "./api";
+import { getHeroSlides, getPortfolio, getSiteImages, type MediaAsset } from "./api";
 // lista de fotos da pasta /fotos, embutida no código: a abertura não espera nenhuma requisição
 import LOCAL_MANIFEST from "./fotos.json";
 
@@ -64,7 +64,7 @@ const loadLocal = (): LocalManifest => LOCAL_MANIFEST as unknown as LocalManifes
 type DbSlide = { id: string; headline: string; subline: string | null; focal_x: number; focal_y: number; media: MediaAsset | null };
 
 /** Junta banco e pasta: cada parte usa o banco quando a equipe já cadastrou algo nela. */
-function compose(dbHero: DbSlide[], dbPort: MediaAsset[]): SiteMedia {
+function compose(dbHero: DbSlide[], dbPort: MediaAsset[], fixed: Record<string, MediaAsset> = {}): SiteMedia {
   const local = loadLocal();
   const localHero = (local.hero ?? []).map((h, i) => ({
     id: `lh${i}`,
@@ -79,7 +79,8 @@ function compose(dbHero: DbSlide[], dbPort: MediaAsset[]): SiteMedia {
   const portfolio = dbPort.length ? dbPort : (local.portfolio ?? []).map((p, i) => asset(`lp${i}`, p));
   const about = (local.sobre ?? []).map((src, i) => asset(`la${i}`, { src }));
   const services = Object.fromEntries(Object.entries(local.servicos ?? {}).map(([k, src]) => [k, asset(`ls-${k}`, { src })]));
-  const closing = local.fechamento ? asset("lc", { src: local.fechamento, alt: "Kaique, fundador da GK Mídias" }) : null;
+  if (fixed.servicos_retrato) services._retrato = fixed.servicos_retrato;
+  const closing = fixed.fechamento ?? (local.fechamento ? asset("lc", { src: local.fechamento, alt: "Kaique, fundador da GK Mídias" }) : null);
   return { hero, portfolio, about, services, closing, source: dbHero.length || dbPort.length ? "banco" : hero.length || portfolio.length ? "pasta" : "nenhuma" };
 }
 
@@ -88,10 +89,11 @@ export function useSiteMedia(): SiteMedia | null {
   const [m, setM] = useState<SiteMedia | null>(() => compose([], []));
   useEffect(() => {
     void (async () => {
-      const [slides, port] = await Promise.all([getHeroSlides(), getPortfolio()]);
-      const dbHero = slides.ok ? (slides.data as DbSlide[]) : [];
+      const [slides, port, fixed] = await Promise.all([getHeroSlides(), getPortfolio(), getSiteImages()]);
+      const dbHero = slides.ok ? (slides.data as DbSlide[]).filter((x) => x.media) : [];
       const dbPort = port.ok ? port.data : [];
-      if (dbHero.length || dbPort.length) setM(compose(dbHero, dbPort));
+      const dbFixed = fixed.ok ? fixed.data : {};
+      if (dbHero.length || dbPort.length || Object.keys(dbFixed).length) setM(compose(dbHero, dbPort, dbFixed));
     })();
   }, []);
   return m;

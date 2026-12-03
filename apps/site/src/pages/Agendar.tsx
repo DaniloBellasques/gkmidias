@@ -17,6 +17,7 @@ import {
 } from "../lib/api";
 import { useSettings } from "../components/Layout";
 import "./Agendar.css";
+import { TimePicker, TIME_RE } from "../components/TimePicker";
 
 const STEPS = ["Data", "Jogo", "Cobertura", "Atletas", "Responsável", "Revisão"] as const;
 const STEP_TITLES = ["Escolha a data", "Dados do jogo", "Formato e adicionais", "Atletas", "Seus dados", "Revise e envie"];
@@ -36,6 +37,14 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const brDate = (s: string) => s.split("-").reverse().join("/");
+/** Fim do período reservado (horário do jogo + duração das partidas), no relógio de São Paulo. */
+const endTime = (start: string, minutes: number) => {
+  const [h, m] = start.split(":").map(Number);
+  const t = h * 60 + m + minutes;
+  const next = t >= 1440 ? " do dia seguinte" : "";
+  return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}${next}`;
+};
+const hoursLabel = (min: number) => (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`);
 
 interface Game {
   sport: string;
@@ -100,6 +109,11 @@ export function Agendar() {
     for (const [id, qty] of Object.entries(extras)) if (qty > 0) lines.push({ itemId: id, quantity: qty });
     return lines;
   }, [main, matches, athletes, addonIds, extras]);
+  // mesma regra do servidor: maior duração entre os itens × partidas, até 12 h
+  const coverageMin = useMemo(() => {
+    const ds = cart.map((l) => (catalog.items.find((i) => i.id === l.itemId)?.duration_minutes ?? 0) * (l.quantity ?? 1)).filter((d) => d > 0);
+    return Math.min(720, ds.length ? Math.max(...ds) : settings?.defaultEventMinutes ?? 120);
+  }, [cart, catalog.items, settings?.defaultEventMinutes]);
 
   /** Consulta pública do ViaCEP: só o CEP sai do navegador. O endereço continua editável. */
   async function lookupCep(digits: string, number: string) {
@@ -149,7 +163,7 @@ export function Agendar() {
     if (s === 0 && !date) e.date = "Escolha a data do jogo";
     if (s === 1) {
       if (!game.sport) e.sport = "Escolha o esporte";
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(game.startTime)) e.startTime = "Informe o horário";
+      if (!TIME_RE.test(game.startTime)) e.startTime = "Informe o horário do jogo (de 00:00 a 23:59)";
       if (!game.category.trim()) e.category = "Informe a categoria";
       if (game.team.trim().length < 2) e.team = "Informe o clube ou time";
       if (game.championship.trim().length < 2) e.championship = "Informe o campeonato";
@@ -275,9 +289,8 @@ export function Agendar() {
                   <input className="input" value={game.sport} onChange={(e) => setGame({ ...game, sport: e.target.value })} aria-invalid={!!errors.sport} />
                 )}
               </Field>
-              <Field label="Horário do jogo" error={errors.startTime}>
-                <input className="input" type="time" value={game.startTime} onChange={(e) => setGame({ ...game, startTime: e.target.value })} aria-invalid={!!errors.startTime} />
-              </Field>
+              <TimePicker label="Horário do jogo" value={game.startTime} onChange={(v) => setGame((g) => ({ ...g, startTime: v }))} error={errors.startTime}
+                hint="Horário de início do jogo, no formato 24 h" />
               <Field label="Categoria" error={errors.category} hint="Ex.: Sub-13, adulto, feminino">
                 {(() => {
                   const cats = sports.find((s) => s.name === game.sport)?.categories ?? [];
@@ -473,7 +486,8 @@ export function Agendar() {
           {step === 5 && (
             <div className="stack review">
               <dl className="review-list">
-                <div><dt>Data</dt><dd>{date && brDate(date)} às {game.startTime}</dd></div>
+                <div><dt>Data e horário do jogo</dt><dd>{date && brDate(date)} às {game.startTime}</dd></div>
+                <div><dt>Período reservado</dt><dd>{game.startTime} às {endTime(game.startTime, coverageMin)} ({hoursLabel(coverageMin)}{matches > 1 ? `, ${matches} partidas` : ""}), mais o tempo de deslocamento</dd></div>
                 <div><dt>Jogo</dt><dd>{game.team}{game.opponent && ` x ${game.opponent}`} — {game.sport}, {game.category}</dd></div>
                 <div><dt>Campeonato</dt><dd>{game.championship}</dd></div>
                 <div><dt>Local</dt><dd>{game.venueName} — {game.address}</dd></div>
@@ -506,7 +520,8 @@ export function Agendar() {
           </div>
         </div>
 
-        <QuotePanel quote={quote} error={quoteError} travel={travel} visible={step >= 2} />
+        <QuotePanel quote={quote} error={quoteError} travel={travel} visible={step >= 2}
+          when={date && TIME_RE.test(game.startTime) ? { date: brDate(date), time: game.startTime, until: endTime(game.startTime, coverageMin) } : null} />
       </div>
     </div>
   );
@@ -541,25 +556,24 @@ function Stepper({ value, onChange, max, min = 0, label, big }: { value: number;
   );
 }
 
+/** Linha do deslocamento: sempre ocupa o mesmo espaço, para o botão "Continuar" não mudar de lugar
+ * no meio do clique (o cálculo começa quando o campo de endereço perde o foco). */
 function TravelNote({ travel, loading }: { travel: TravelQuoteResponse | null; loading: boolean }) {
-  if (loading) return <p className="hint travel">Calculando o deslocamento…</p>;
-  if (!travel) return null;
-  if (travel.status === "ok")
-    return (
-      <p className="hint travel">
-        {travel.oneWayKm} km até o local · deslocamento {travel.feeCents ? formatBRL(travel.feeCents) : "sem custo"}
-      </p>
-    );
-  if (travel.status === "out_of_area") return <p className="error travel">Endereço fora da área atendida.</p>;
-  return <p className="hint travel">{travel.reason ?? "O deslocamento será calculado pela GK."}</p>;
+  let text: React.ReactNode = "";
+  let cls = "hint travel";
+  if (loading) text = "Calculando o deslocamento…";
+  else if (travel?.status === "ok") text = `${travel.oneWayKm} km até o local · deslocamento ${travel.feeCents ? formatBRL(travel.feeCents) : "sem custo"}`;
+  else if (travel?.status === "out_of_area") { text = "Endereço fora da área atendida."; cls = "error travel"; }
+  else if (travel) text = travel.reason ?? "O deslocamento será calculado pela GK.";
+  return <p className={cls} aria-live="polite">{text}</p>;
 }
 
-function QuotePanel({ quote, error, travel, visible }: { quote: ServerQuote | null; error: string | null; travel: TravelQuoteResponse | null; visible: boolean }) {
+function QuotePanel({ quote, error, travel, visible, when }: { quote: ServerQuote | null; error: string | null; travel: TravelQuoteResponse | null; visible: boolean; when: { date: string; time: string; until: string } | null }) {
   void visible; // o resumo fica sempre visível; antes da etapa 3 mostra a orientação
   return (
     <aside className="quote-wrap" aria-live="polite" aria-label="Orçamento">
       <div className="quote-brand">
-        <img src="/mascote-gk.png" alt="" width="56" height="56" />
+        <img src="/mascote-gk.png" alt="" width="50" height="56" />
         <div>
           <p className="quote-brand-name">GK Mídias</p>
           <p className="t-caption">Fotografia, vídeo e design esportivo</p>
@@ -567,6 +581,7 @@ function QuotePanel({ quote, error, travel, visible }: { quote: ServerQuote | nu
       </div>
       <div className="quote">
       <h2>Resumo do pedido</h2>
+      {when && <p className="quote-when">Jogo em <strong>{when.date}</strong> às <strong className="score">{when.time}</strong><small>Cobertura reservada até {when.until}</small></p>}
       {error && <p className="error">{error}</p>}
       {!quote ? (
         <p className="hint">Escolha a cobertura para ver os valores.</p>

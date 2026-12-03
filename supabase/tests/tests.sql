@@ -634,3 +634,102 @@ begin
   raise notice 'ok 19: fotos atuais do site no banco, visíveis e editáveis pelo Studio';
 end $$;
 reset role;
+
+-- 20. Gerenciar Site, fotos privadas, preços e horário (migração 0014)
+set role anon;
+do $$
+declare s jsonb := public.get_public_settings(); r jsonb; d date := (now() at time zone 'America/Sao_Paulo')::date + 50;
+  game jsonb := jsonb_build_object('sport','Futsal','startTime','19:30','category','Sub-15','team','Time Horário','championship','Copa','venueName','Ginásio','address','Rua do Horário, 10 - Cidade');
+  vid uuid := (select id from public.catalog_items where slug = 'video-do-jogo');
+begin
+  assert s ? 'logoPath' and s ? 'tiktok' and not s ? 'pixKey', 'configurações públicas com logo e redes, sem Pix';
+  assert (select count(*) from public.team_members where photo2_media_id is not null) = 2, 'equipe com duas fotos por pessoa';
+  r := public.create_booking_request(jsonb_build_object('date', d, 'format', 'package', 'athletes', 1, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp Horário','whatsapp','11900000090'), 'acceptTerms', true));
+  -- o mesmo jogo de novo (clique duplo)
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d, 'format', 'package', 'athletes', 1, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp Horário','whatsapp','11900000090'), 'acceptTerms', true)), 'já enviou uma solicitação');
+  -- horário fora do formato
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d, 'format', 'package', 'athletes', 1,
+    'game', game || '{"startTime":"24:00"}', 'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp','whatsapp','11900000091'), 'acceptTerms', true)), 'Horário inválido');
+  reset role;
+  assert (select to_char(start_time, 'HH24:MI') from public.orders where code = r->>'code') = '19:30', 'horário gravado como escolhido';
+  -- período reservado: 19:30 no fuso de São Paulo = 22:30 UTC
+  assert (select (event_date + start_time)::timestamp at time zone 'America/Sao_Paulo' from public.orders where code = r->>'code')
+         = ((d::text || ' 22:30:00+00')::timestamptz), 'horário no fuso de São Paulo';
+  raise notice 'ok 20a: horário gravado no fuso certo; pedido duplicado e horário inválido recusados';
+end $$;
+reset role;
+
+-- horário lotado: toda a equipe ativa já está no período
+do $$
+declare o public.orders; d date := (now() at time zone 'America/Sao_Paulo')::date + 55;
+  game jsonb := jsonb_build_object('sport','Futsal','startTime','20:00','category','Sub-15','team','Time Lotado','championship','Copa','venueName','Ginásio','address','Rua Lotada, 10 - Cidade');
+  vid uuid := (select id from public.catalog_items where slug = 'video-do-jogo');
+  p tstzrange := tstzrange((d + time '19:00')::timestamp at time zone 'America/Sao_Paulo', (d + time '23:00')::timestamp at time zone 'America/Sao_Paulo');
+begin
+  insert into public.events (title, status, period) values ('Ocupado 1', 'confirmed', p), ('Ocupado 2', 'confirmed', p);
+  set local role anon;
+  perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object('date', d, 'format', 'package', 'athletes', 1, 'game', game,
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp Lotado','whatsapp','11900000092'), 'acceptTerms', true)), 'horário já está reservado');
+  -- às 08:00 do mesmo dia ainda dá
+  perform public.create_booking_request(jsonb_build_object('date', d, 'format', 'package', 'athletes', 1, 'game', game || '{"startTime":"08:00"}',
+    'cart', jsonb_build_array(jsonb_build_object('itemId', vid, 'quantity', 1, 'athletes', 1)),
+    'contact', jsonb_build_object('name','Resp Lotado','whatsapp','11900000092'), 'acceptTerms', true));
+  raise notice 'ok 20b: horário lotado recusado; outro horário do mesmo dia aceito';
+end $$;
+reset role;
+
+-- fotos: rascunho privado, publicação, permissões
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare m uuid; n int;
+begin
+  insert into storage.objects (bucket_id, name) values ('privado', 'home/rascunho-teste.jpg');
+  insert into public.media_assets (kind, storage_path, width, height, alt, is_public, storage_bucket, section, title)
+    values ('photo', 'home/rascunho-teste.jpg', 2400, 1600, 'Rascunho', false, 'privado', 'home', 'Rascunho') returning id into m;
+  assert (select updated_by from public.media_assets where id = m) = 'bbbbbbbb-0000-4000-8000-000000000002', 'quem alterou vem do banco';
+  perform pg_temp.expect_error(format('update public.media_assets set is_public = true where id = %L', m), 'media_public_bucket');
+  update storage.objects set bucket_id = 'media' where bucket_id = 'privado' and name = 'home/rascunho-teste.jpg';
+  update public.media_assets set is_public = true, storage_bucket = 'media', published_at = now() where id = m;
+  update public.catalog_items set unit_cents = 1 where slug = 'video-do-jogo';
+  get diagnostics n = row_count; assert n = 0, 'operador não altera preço';
+  insert into public.site_images (key, media_id) values ('fechamento', m) on conflict (key) do update set media_id = excluded.media_id;
+  raise notice 'ok 20c: rascunho no bucket privado; só publica no público; operador gerencia fotos mas não preços';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$
+declare n int;
+begin
+  select count(*) into n from storage.objects where bucket_id = 'privado'; assert n = 0, 'logado fora da equipe não vê rascunhos';
+  perform pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('privado', 'x.jpg')$q$, 'row-level security');
+  update public.media_assets set title = 'invadido'; get diagnostics n = row_count; assert n = 0, 'logado fora da equipe não edita fotos';
+  raise notice 'ok 20d: fora da equipe não lê nem envia rascunhos, nem edita fotos';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare old int := (select unit_cents from public.catalog_items where slug = 'video-do-jogo');
+  hist int := (select unit_cents from public.order_items where name = 'Vídeo do jogo' limit 1);
+begin
+  update public.catalog_items set unit_cents = 6500 where slug = 'video-do-jogo';
+  assert (select unit_cents from public.order_items where name = 'Vídeo do jogo' limit 1) = hist, 'pedido antigo guarda o preço da época';
+  update public.catalog_items set unit_cents = old where slug = 'video-do-jogo';
+  update public.settings set tiktok = 'gk.midias', logo_path = 'logos/logo-v2.png' where id;
+  perform pg_temp.expect_error($q$update public.settings set logo_path = '../../segredo.svg' where id$q$, 'check');
+  raise notice 'ok 20e: responsável altera preço sem mudar pedidos antigos; logo só PNG/WebP na pasta logos';
+end $$;
+reset role;
+set role anon;
+do $$
+begin
+  assert (select count(*) from storage.objects where bucket_id = 'privado') = 0, 'visitante não vê rascunhos';
+  assert exists (select 1 from public.site_images where key = 'fechamento'), 'imagens da página inicial públicas';
+  assert not exists (select 1 from public.media_assets where storage_bucket = 'privado'), 'visitante não vê fotos privadas';
+  raise notice 'ok 20f: visitante só vê o que está publicado';
+end $$;
+reset role;

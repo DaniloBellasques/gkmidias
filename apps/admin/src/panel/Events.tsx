@@ -69,8 +69,8 @@ export function Events() {
               <tr key={r.id}>
                 <td className="nowrap">{fmtDateTime(r.starts_at)}</td>
                 <td><Link to={`/eventos/${r.id}`} className="row-link">{r.title}</Link>{r.city && <span className="muted"> · {r.city}</span>}</td>
-                <td>{r.gallery?.[0]?.count ?? 0}</td>
-                <td>{r.banlek_album_url ? "Sim" : "—"}</td>
+                <td data-label="Fotos">{r.gallery?.[0]?.count ?? 0}</td>
+                <td data-label="Banlek">{r.banlek_album_url ? "Sim" : "—"}</td>
                 <td><Status s={r.status} /></td>
               </tr>
             ))}

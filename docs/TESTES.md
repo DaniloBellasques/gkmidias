@@ -7,15 +7,17 @@ Rodados em 02/12/2026, sobre o código desta entrega. Todos os números abaixo s
 | Teste | Resultado | Como repetir |
 | --- | --- | --- |
 | Motor de preços e Pix (`packages/core`) | 27 de 27 | `pnpm test` |
-| Banco, migrações 0001 a 0013 num Postgres 16 | 30 verificações em 19 blocos, todas ok | `pnpm db:test` |
-| Contratação completa, do site ao Studio (computador e celular) | 28 de 28 | `tests/e2e/LEIA-ME.md` |
-| Foto enviada pelo Studio aparece no site sem tirar as que já estavam; foto tirada do portfólio some (abertura, portfólio, equipe; computador e celular) | 15 de 15 | `tests/e2e/studio_para_site.py` |
-| GK Studio: eventos, equipes, fotos, conteúdo (Supabase simulado) | 36 de 36 | `apps/admin/tests/painel_simulado.py` |
-| GK Studio: pedidos, Pix, cancelamento, configurações | 19 de 19 | `apps/admin/tests/pedidos_simulado.py` |
-| Banco real (GK-MIDIAS-PROD), como visitante | pedido criado e desfeito; visitante não lê pedidos; chave Pix não exposta | ver abaixo |
+| Banco, migrações 0001 a 0014 num Postgres 16 | 36 verificações em 20 blocos, todas ok | `pnpm db:test` |
+| A — Contratação completa, do site ao Studio, com QR do Pix (computador e celular) | 50 de 50 | `bash tests/e2e/rodar.sh contratacao` |
+| B e C — Gerenciar Site: enviar, publicar, despublicar, trocar e apagar fotos; banners, portfólio, galerias, equipe, serviços, textos, logo; o site muda sem publicar de novo | 36 de 36 | `bash tests/e2e/rodar.sh studio_cms` |
+| D — Seletor de horário: digitação, setas, atalhos, teclado, erros, celular; horário no resumo, no pedido e no Studio; mesmo jogo duas vezes e horário lotado recusados | 41 de 41 | `bash tests/e2e/rodar.sh horario` |
+| Studio: pedidos chegando na hora, aprovação, Pix, agenda com bloqueios, clientes, financeiro | 14 de 14 | `bash tests/e2e/rodar.sh pedidos_studio` |
+| E — Segurança: visitante, pessoa logada fora da equipe, operadora e responsável; Storage público e privado, URLs assinadas, nenhuma chave secreta nos builds | 45 de 45 | `bash tests/e2e/rodar.sh seguranca` |
+| F — Logo e identidade em todos os lugares + 171 combinações de página × largura (360 a 1920 px) sem rolagem lateral nem erro | 33 de 33 | `bash tests/e2e/rodar.sh identidade` |
+| Banco real (GK-MIDIAS-PROD) | migração 0014 aplicada e conferida; verificador sem aviso novo | ver abaixo |
 | Edge Functions: verificação de tipos (Deno 2.9) | 5 de 5 sem erro | `deno check supabase/functions/*/index.ts` |
-| CORS das Edge Functions | site e Studio liberados; outra origem bloqueada | ver abaixo |
-| Layout: 8 páginas × 7 larguras (360, 390, 430, 768, 1024, 1440, 1920) | 56 de 56 sem rolagem lateral, sem erro de JavaScript, sem foto distorcida | — |
+
+Os testes ponta a ponta rodam contra um Postgres com todas as migrações, atendido por uma ponte (`tests/e2e/ponte.mjs`) que se comporta como o Supabase: papéis `anon` e `authenticated`, RLS, Storage com as mesmas regras e limites dos buckets. Cada roteiro começa com banco novo. Os antigos `apps/admin/tests/*_simulado.py` testavam telas que foram substituídas pelo Gerenciar Site e não valem mais; ficaram no projeto só como histórico.
 
 ## Contratação simulada (e2e)
 
@@ -40,7 +42,9 @@ No projeto GK-MIDIAS-PROD, como visitante (`anon`), dentro de uma transação de
 - configurações públicas com o prazo de cancelamento (24 h) e **sem** a chave Pix;
 - leitura direta da tabela de pedidos: recusada.
 
-Depois: 0 pedidos e 0 clientes no banco, 13 itens no catálogo, 2 pessoas na equipe, bucket `media` criado, 12 migrações registradas (13 depois da 0013, que cadastrou as 14 fotos do portfólio e as 3 da abertura).
+Depois: 0 pedidos e 0 clientes no banco, 13 itens no catálogo, 2 pessoas na equipe, bucket `media` criado.
+
+Migração 0014 aplicada em 02/12/2026 e conferida no banco real: 19 fotos com seção, segunda foto de Kaique e Ana Clara ligada, bucket `privado` fechado (não público) com 4 regras, tabela de pedidos no Realtime. O verificador de segurança do Supabase não mostrou nenhum aviso novo (os que ficam estão explicados em SEGURANCA.md).
 
 O teste pelo navegador contra o Supabase real fica para depois da publicação (ver o manual): este ambiente de trabalho não alcança o endereço do Supabase pela rede.
 
@@ -64,6 +68,6 @@ Acessibilidade (axe-core) no GK Studio: 0 violações nas telas testadas.
 
 ## O que não foi testado de verdade
 
-- Envio de e-mail do login do Studio e envio de fotos para o Storage real: dependem da equipe cadastrada no projeto novo.
+- Login do Studio por e-mail, envio de fotos para o Storage real e a chegada de pedidos pelo Realtime real: dependem da equipe cadastrada no projeto novo. As mesmas operações passaram na ponte de teste; precisam ser repetidas no endereço publicado.
 - OpenRouteService, WhatsApp Business e Build Hook do Netlify: faltam as contas e chaves.
 - Pagamento: nenhum pagamento foi simulado em produção. O Pix é conferido pelo Kaique no extrato.

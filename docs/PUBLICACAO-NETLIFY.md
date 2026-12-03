@@ -10,7 +10,8 @@ Endereços que continuam os mesmos:
 ## 1. Supabase (já feito em 02/12/2026)
 
 - Projeto **GK-MIDIAS-PROD**, região **São Paulo (sa-east-1)**, plano gratuito, ref `dqortshtztaikzrwrlel`.
-- Migrações 0001 a 0013 aplicadas, na ordem, iguais aos arquivos de `supabase/migrations`.
+- Migrações 0001 a 0014 aplicadas, na ordem, iguais aos arquivos de `supabase/migrations`.
+- Storage: bucket `media` (público) e `privado` (rascunhos). Realtime ligado na tabela de pedidos.
 - Edge Functions publicadas: `travel-quote` e `site-rebuild` (as duas exigem JWT).
 - RLS ligado em todas as tabelas do esquema `public`.
 - O banco antigo (`gkmidias`, ref `wzvfpcasoxovlzkhqrhw`) não foi alterado.

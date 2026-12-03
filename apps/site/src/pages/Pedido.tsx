@@ -1,3 +1,4 @@
+import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { formatBRL, ORDER_STATUS_LABEL, pixPayload, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, waLink, type OrderStatus, type ProductionStage } from "@gk/core";
@@ -190,6 +191,7 @@ function PixBox({ code, due, whatsapp }: { code: string; due: NonNullable<Paymen
       )}
       {payload && due.pix ? (
         <>
+          <PixQR payload={payload} label={`QR Code Pix de ${formatBRL(due.amount)} para ${due.pix.name}`} />
           <div className="pay-copy">
             <input className="input" readOnly value={payload} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
             <button className="btn btn-primary" onClick={() => void navigator.clipboard.writeText(payload!).then(() => setCopied(true))}>
@@ -197,7 +199,7 @@ function PixBox({ code, due, whatsapp }: { code: string; due: NonNullable<Paymen
             </button>
           </div>
           <p className="hint">
-            No app do banco, escolha <strong>Pix copia e cola</strong> e cole o código. O pagamento vai direto para <strong>{due.pix.name}</strong>, com o valor e o código do pedido já preenchidos.
+            No app do banco, leia o QR Code ou escolha <strong>Pix copia e cola</strong> e cole o código. O pagamento vai direto para <strong>{due.pix.name}</strong>, com o valor e o código do pedido já preenchidos.
           </p>
         </>
       ) : (
@@ -210,5 +212,23 @@ function PixBox({ code, due, whatsapp }: { code: string; due: NonNullable<Paymen
       )}
       <p className="hint">A confirmação aparece aqui depois que a GK conferir o pagamento.</p>
     </section>
+  );
+}
+
+/** QR Code do Pix desenhado em SVG a partir do mesmo código copia e cola (nível de correção M). */
+function PixQR({ payload, label }: { payload: string; label: string }) {
+  const qr = qrcode(0, "M");
+  qr.addData(payload, "Byte");
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+  return (
+    <figure className="pay-qr">
+      <svg viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label} shapeRendering="crispEdges">
+        <rect width={n + 8} height={n + 8} fill="#fff" />
+        <path d={d} fill="#07172f" />
+      </svg>
+    </figure>
   );
 }

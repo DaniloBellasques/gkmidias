@@ -55,8 +55,14 @@ python3 apps/site/scripts/fotos.py
 
 O script remove os metadados (inclusive GPS), gera versões AVIF e WebP nas larguras 640, 960, 1280, 1920 e 2560 (só até a largura original: nunca amplia) e avisa quais fotos estão abaixo de 1280 px. Depois, ajuste `apps/site/src/lib/fotos.json` se a foto for nova.
 
-O caminho normal, porém, é pelo GK Studio → Conteúdo: lá o Kaique troca as fotos da abertura, da equipe e do portfólio sem mexer no código.
+O caminho normal, porém, é pelo GK Studio → Gerenciar Site: lá o Kaique e a Ana Clara enviam, publicam, trocam e apagam as fotos da abertura, dos banners, do portfólio, das galerias, da equipe e dos serviços, e a logo, sem mexer no código. O Studio já remove os metadados e gera as versões em JPEG e WebP antes de enviar.
 
 ## Testes
 
-Ver [TESTES.md](TESTES.md) para os comandos e os resultados.
+```bash
+pnpm test                  # preços e Pix
+pnpm db:test               # banco (Postgres 16 local)
+bash tests/e2e/rodar.sh    # site e Studio no navegador, roteiros A a F
+```
+
+Resultados em [TESTES.md](TESTES.md); roteiros em `tests/e2e/LEIA-ME.md`.

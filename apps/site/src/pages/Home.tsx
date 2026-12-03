@@ -94,18 +94,18 @@ export function Home() {
         </div>
       </nav>
 
-      <Portfolio items={portfolio} />
+      <Portfolio items={portfolio} title={texts.portfolio_title} />
 
       {/* agenda e galerias reais, vindas dos eventos publicados no GK Studio */}
       {events && <HomeEvents events={events} />}
 
-      <Services catalog={catalog} images={media?.services ?? {}} wa={wa} />
+      <Services catalog={catalog} images={media?.services ?? {}} wa={wa} title={texts.services_title} intro={texts.services_intro} />
 
       <section className="section how-sec" aria-labelledby="how-title">
         <div className="wrap">
           <header className="how-head">
-            <h2 id="how-title" className="t-section">Como funciona a contratação</h2>
-            <p className="t-lead">Tudo pelo site, com o valor fechado antes do pagamento.</p>
+            <h2 id="how-title" className="t-section">{texts.how_title}</h2>
+            <p className="t-lead">{texts.how_intro}</p>
           </header>
           <ol className="how6">
             {STEPS.map(([t, d], i) => (
@@ -120,7 +120,7 @@ export function Home() {
         </div>
       </section>
 
-      <Team members={team} title={texts.team_title} intro={texts.team_intro} />
+      <Team members={team} title={texts.team_title} quote={texts.team_intro} author={texts.team_quote_author} />
 
       <Closing photo={media?.closing ?? null} title={texts.closing_title} subtitle={texts.closing_subtitle} wa={wa} />
     </>
@@ -209,12 +209,12 @@ function IndexLink({ to, href, title, text }: { to?: string; href?: string; titl
 }
 
 /** Serviços: retrato do fundador à esquerda, grade numerada à direita (pedido do cliente em 01/12/2026). */
-function Services({ catalog, images, wa }: { catalog: CatalogItem[] | null; images: Record<string, MediaAsset>; wa: string | null }) {
+function Services({ catalog, images, wa, title, intro }: { catalog: CatalogItem[] | null; images: Record<string, MediaAsset>; wa: string | null; title: string; intro: string }) {
   const portraitRef = useRef<HTMLDivElement>(null);
   useParallax(portraitRef, 30);
   const rows = catalog && catalog.length
-    ? catalog.map((c) => ({ slug: c.slug, name: c.name, description: c.description ?? "", price: c.unit_cents > 0 ? `A partir de ${priceLabel(c)}` : "Sob orçamento", iphone: c.iphone_option }))
-    : SERVICE_FALLBACK.map((s) => ({ ...s, price: null as string | null, iphone: false }));
+    ? catalog.map((c) => ({ slug: c.slug, name: c.name, description: c.description ?? "", price: c.unit_cents > 0 ? `A partir de ${priceLabel(c)}` : "Sob orçamento", iphone: c.iphone_option, image: c.image ?? images[c.slug] ?? null }))
+    : SERVICE_FALLBACK.map((s) => ({ ...s, price: null as string | null, iphone: false, image: images[s.slug] ?? null }));
 
   // primeira coluna começa no topo, a segunda começa uma célula abaixo
   const total = rows.length + (wa ? 1 : 0);
@@ -230,8 +230,8 @@ function Services({ catalog, images, wa }: { catalog: CatalogItem[] | null; imag
           </div>
         </div>
         <div className="offer-copy">
-          <h2 id="svc-title" className="t-display">O que a GK entrega</h2>
-          <p className="t-lead">Cobertura, vídeo e design esportivo para atletas, famílias, clubes e campeonatos. O orçamento sai na hora, com o deslocamento incluído.</p>
+          <h2 id="svc-title" className="t-display">{title}</h2>
+          <p className="t-lead">{intro}</p>
           <div className="offer-actions">
             <Link to="/agendar" className="btn btn-primary">Solicitar orçamento</Link>
           </div>
@@ -241,7 +241,7 @@ function Services({ catalog, images, wa }: { catalog: CatalogItem[] | null; imag
         {rows.map((r, i) => (
           <li key={r.slug} className={`offer-cell reveal-up ${i === 0 || i === half ? "is-top" : ""}`} style={{ ["--d" as string]: `${i * 60}ms`, ...place(i) }}>
             <Link to="/agendar" className="offer-card">
-              {images[r.slug] && <span className="offer-thumb"><MediaFrame media={images[r.slug]} sizes="96px" /></span>}
+              {r.image && <span className="offer-thumb"><MediaFrame media={r.image} sizes="96px" /></span>}
               <span className="offer-num score" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <h3 className="offer-name">{r.name}</h3>
               <p className="t-body">{r.description}{r.iphone && " Também com captação em iPhone."}</p>
@@ -262,32 +262,56 @@ function Services({ catalog, images, wa }: { catalog: CatalogItem[] | null; imag
   );
 }
 
-/** "Quem está por trás das lentes": mesmo padrão visual para todos os integrantes. */
-function Team({ members, title, intro }: { members: TeamMember[] | null; title: string; intro: string }) {
-  const list = members ?? content.team.map((m) => ({
+/**
+ * "Quem faz a GK": layout aprovado — quatro fotos lado a lado (duas do Kaique, duas da Ana Clara), cada uma com
+ * nome e legenda; depois os textos da equipe e a frase com barra dourada e assinatura em dourado.
+ * Fotos, legendas, textos e a frase são trocados pelo GK Studio sem mudar a estrutura.
+ */
+function Team({ members, title, quote, author }: { members: TeamMember[] | null; title: string; quote: string; author: string }) {
+  const local = (src: string, alt: string, id: string) =>
+    ({ id, kind: "photo", storage_path: src, poster_path: null, width: null, height: null, alt, caption: null, sport: null, event_label: null, event_date: null, athlete_id: null, athlete_label: null, featured: false, focal_y: 0.28 }) as MediaAsset;
+  const list: TeamMember[] = members ?? content.team.map((m) => ({
     id: m.id, name: m.name, role_label: m.role_label, bio: m.bio, instagram: m.instagram,
-    photo: { id: m.id, kind: "photo", storage_path: m.photo, poster_path: null, width: null, height: null, alt: m.alt, caption: null, sport: null, event_label: null, event_date: null, athlete_id: null, athlete_label: null, featured: false, focal_y: 0.32 } as MediaAsset,
+    photo: local(m.photo, m.alt, `${m.id}-1`), photo_caption: null,
+    photo2: m.photo2 ? local(m.photo2, m.alt2 ?? m.alt, `${m.id}-2`) : null, photo2_caption: m.caption2 ?? null,
   }));
+  const photos = list.flatMap((m) => [
+    { key: `${m.id}-1`, name: m.name, caption: m.photo_caption || m.role_label, media: m.photo },
+    ...(m.photo2 ? [{ key: `${m.id}-2`, name: m.name, caption: m.photo2_caption || m.role_label, media: m.photo2 }] : []),
+  ]);
   return (
     <section id="sobre" className="section team" aria-labelledby="team-title">
       <div className="wrap">
         <header className="team-head">
           <h2 id="team-title" className="t-display reveal-up">{title}</h2>
-          <p className="t-lead reveal-up" style={{ ["--d" as string]: "80ms" }}>{intro}</p>
         </header>
         <ul className="team-grid">
-          {list.map((m, i) => (
-            <li key={m.id} className="team-card reveal-up" style={{ ["--d" as string]: `${120 + i * 90}ms` }}>
+          {photos.map((p, i) => (
+            <li key={p.key} className="team-card reveal-up" style={{ ["--d" as string]: `${80 + i * 70}ms` }}>
               <div className="team-photo">
-                <MediaFrame media={m.photo} slot={`Retrato de ${m.name}`} art="corner" sizes="(max-width: 700px) 100vw, 40vw" focalY={m.photo?.focal_y ?? 0.32} />
+                <MediaFrame media={p.media ?? null} slot={`Foto de ${p.name}`} art="corner" sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 25vw" focalY={p.media?.focal_y ?? 0.28} />
               </div>
-              <h3 className="team-name">{m.name}</h3>
-              {m.role_label && <p className="team-role">{m.role_label}</p>}
-              {m.bio && <p className="t-body">{m.bio}</p>}
-              {m.instagram && <a className="team-ig" href={`https://instagram.com/${m.instagram}`} target="_blank" rel="noopener noreferrer">@{m.instagram}</a>}
+              <h3 className="team-name">{p.name}</h3>
+              {p.caption && <p className="team-role">{p.caption}</p>}
             </li>
           ))}
         </ul>
+        <div className="team-text">
+          <div className="team-bios">
+            {list.filter((m) => m.bio).map((m) => (
+              <p key={m.id} className="t-body reveal-up">
+                <strong className="team-bio-name">{m.name}.</strong> {m.bio}
+                {m.instagram && <> <a className="team-ig" href={`https://instagram.com/${m.instagram}`} target="_blank" rel="noopener noreferrer">@{m.instagram}</a></>}
+              </p>
+            ))}
+          </div>
+          {quote && (
+            <figure className="team-quote reveal-up">
+              <blockquote>“{quote}”</blockquote>
+              {author && <figcaption>{author}</figcaption>}
+            </figure>
+          )}
+        </div>
         <dl className="team-facts reveal-up">
           <div><dt className="t-caption">Jogos cobertos</dt><dd className="team-big score">{content.about.gamesCovered}</dd></div>
           <div><dt className="t-caption">Modalidades</dt><dd>Futebol, futsal e beach tennis</dd></div>

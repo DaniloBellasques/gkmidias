@@ -15,7 +15,7 @@ Revisão de 02/12/2026, feita no código e no projeto Supabase GK-MIDIAS-PROD (s
 | Assinatura de webhook | `payment-webhook` confere HMAC-SHA256 com comparação em tempo constante (função não publicada, Mercado Pago sem uso) |
 | Limite de tentativas | Pedidos 6/h, autorizações 10/h e deslocamento 30/h por IP |
 | XSS | Nenhum `innerHTML`/`dangerouslySetInnerHTML`; React escapa tudo; CSP sem `unsafe-inline` em scripts |
-| Arquivos | Bucket `media` só aceita imagem até 15 MB e só a equipe envia, lista, altera ou apaga |
+| Arquivos | Buckets `media` (público, só fotos publicadas) e `privado` (rascunhos e despublicadas, lido só pela equipe com URL assinada); os dois aceitam só JPEG, PNG e WebP até 15 MB; só a equipe envia, move ou apaga. Metadados das fotos (inclusive localização) removidos antes do envio |
 | Cabeçalhos | CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy`, `Referrer-Policy` nos dois sites |
 | Logs | `audit_log` registra alterações em pedidos, pagamentos, catálogo, deslocamento, agenda, eventos públicos e reemissão de link |
 | Backup | Banco antigo exportado antes de qualquer mudança (estrutura e dados), fora do repositório |
@@ -29,6 +29,15 @@ Revisão de 02/12/2026, feita no código e no projeto Supabase GK-MIDIAS-PROD (s
 - **Tabelas de dinheiro** (`payments`, `payment_events`) e de autorizações (`consent_records`, `consent_athletes`): nem a equipe escreve direto; só pelas funções, que conferem o papel.
 - **Funções**: todas com `search_path` fixo (migrações 0011 e 0012). Funções criadas no futuro nascem sem permissão pública (0012).
 - **Preço**: sempre recalculado no servidor. O navegador manda só itens e quantidades.
+
+### Migração 0014 (02/12/2026)
+
+- Foto pública só pode estar no bucket público (restrição no banco); visitante não vê rascunhos nem despublicadas (teste `seguranca`, banco bloco 20f).
+- "Quem alterou" cada foto é gravado pelo banco a partir do login, nunca pelo navegador.
+- Preços e serviços: operadora só lê; só o responsável altera (banco bloco 20e).
+- Registro de alterações também em fotos, equipe, configurações e bloqueios de agenda.
+- Nenhum papel administrativo vem de metadados editáveis pelo usuário: equipe e responsável saem da tabela `staff`.
+- Verificador do Supabase depois da 0014: nenhum aviso novo.
 
 ### Verificador do Supabase (após a 0012)
 

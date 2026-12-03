@@ -152,7 +152,7 @@ const fixed = [
 ];
 const preload = await heroPreload();
 for (const f of fixed) {
-  await write(f.path, page(template, { ...f, preload: f.path === "/" ? preload : undefined, jsonLd: f.path === "/" ? { "@context": "https://schema.org", "@type": "Organization", name: BRAND, url: SITE || undefined, logo: abs("/mascote-gk.png") } : undefined }));
+  await write(f.path, page(template, { ...f, preload: f.path === "/" ? preload : undefined, jsonLd: f.path === "/" ? { "@context": "https://schema.org", "@type": "Organization", name: BRAND, url: SITE || undefined, logo: abs("/marca/logo-gk-midias.png") } : undefined }));
   routes.push({ path: f.path });
 }
 

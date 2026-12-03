@@ -38,6 +38,11 @@ export interface PublicSettings {
   legalDocument?: string | null;
   termsVersion?: string;
   depositPercent?: number;
+  logoPath?: string | null;
+  tiktok?: string | null;
+  youtubeUrl?: string | null;
+  facebookUrl?: string | null;
+  defaultEventMinutes?: number;
 }
 
 export interface MediaAsset {
@@ -59,6 +64,8 @@ export interface MediaAsset {
   focal_x?: number;
   focal_y?: number;
   in_portfolio?: boolean;
+  webp?: boolean;
+  title?: string | null;
 }
 
 export interface HeroSlide {
@@ -85,6 +92,7 @@ export interface CatalogItem {
   coverage_format: "package" | "single" | null;
   iphone_option: boolean;
   active: boolean;
+  image?: MediaAsset | null;
 }
 
 export interface Sport {
@@ -101,11 +109,16 @@ function fail<T>(error: string): Result<T> {
 
 const NOT_CONFIGURED = "O site ainda não está conectado ao banco de dados.";
 
-export async function getSettings(): Promise<Result<PublicSettings>> {
-  const supabase = await db();
-  if (!supabase) return fail(NOT_CONFIGURED);
-  const { data, error } = await supabase.rpc("get_public_settings");
-  return error ? fail(error.message) : { ok: true, data: data as PublicSettings };
+// configurações e textos: uma consulta por visita, compartilhada entre cabeçalho, rodapé e páginas
+let settingsP: Promise<Result<PublicSettings>> | null = null;
+export function getSettings(): Promise<Result<PublicSettings>> {
+  settingsP ??= (async () => {
+    const supabase = await db();
+    if (!supabase) return fail<PublicSettings>(NOT_CONFIGURED);
+    const { data, error } = await supabase.rpc("get_public_settings");
+    return error ? fail<PublicSettings>(error.message) : { ok: true as const, data: data as PublicSettings };
+  })();
+  return settingsP;
 }
 
 export async function getHeroSlides(): Promise<Result<HeroSlide[]>> {
@@ -127,25 +140,32 @@ export async function getPortfolio(): Promise<Result<MediaAsset[]>> {
   return error ? fail(error.message) : { ok: true, data: (data ?? []) as MediaAsset[] };
 }
 
-export interface TeamMember { id: string; name: string; role_label: string | null; bio: string | null; instagram: string | null; photo: MediaAsset | null }
+export interface TeamMember {
+  id: string; name: string; role_label: string | null; bio: string | null; instagram: string | null;
+  photo: MediaAsset | null; photo_caption?: string | null; photo2?: MediaAsset | null; photo2_caption?: string | null;
+}
 export async function getTeam(): Promise<Result<TeamMember[]>> {
   const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
-  const { data, error } = await supabase.from("team_members").select("id, name, role_label, bio, instagram, photo:media_assets(*)").eq("active", true).order("sort");
+  const { data, error } = await supabase.from("team_members").select("id, name, role_label, bio, instagram, photo_caption, photo2_caption, photo:media_assets!team_members_photo_media_id_fkey(*), photo2:media_assets!team_members_photo2_media_id_fkey(*)").eq("active", true).order("sort");
   return error ? fail(error.message) : { ok: true, data: (data ?? []) as unknown as TeamMember[] };
 }
-export async function getSiteTexts(): Promise<Result<Record<string, string>>> {
-  const supabase = await db();
-  if (!supabase) return fail(NOT_CONFIGURED);
-  const { data, error } = await supabase.from("site_texts").select("key, value");
-  return error ? fail(error.message) : { ok: true, data: Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value])) };
+let textsP: Promise<Result<Record<string, string>>> | null = null;
+export function getSiteTexts(): Promise<Result<Record<string, string>>> {
+  textsP ??= (async () => {
+    const supabase = await db();
+    if (!supabase) return fail<Record<string, string>>(NOT_CONFIGURED);
+    const { data, error } = await supabase.from("site_texts").select("key, value");
+    return error ? fail<Record<string, string>>(error.message) : { ok: true as const, data: Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value])) };
+  })();
+  return textsP;
 }
 
 export async function getCatalog(): Promise<Result<{ items: CatalogItem[]; addons: { item_id: string; addon_id: string }[] }>> {
   const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const [items, addons] = await Promise.all([
-    supabase.from("catalog_items").select("*").order("sort"),
+    supabase.from("catalog_items").select("*, image:media_assets(*)").order("sort"),
     supabase.from("item_addons").select("item_id, addon_id"),
   ]);
   if (items.error) return fail(items.error.message);
@@ -249,4 +269,14 @@ export async function signConsent(payload: unknown): Promise<Result<Record<strin
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("sign_consent", { payload, user_agent: navigator.userAgent });
   return error ? fail(error.message) : { ok: true, data: data as Record<string, unknown> };
+}
+
+/** Imagens fixas da página inicial trocadas pelo Studio (retrato da seção de serviços, fundo da chamada final). */
+export async function getSiteImages(): Promise<Result<Record<string, MediaAsset>>> {
+  const supabase = await db();
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.from("site_images").select("key, media:media_assets(*)");
+  if (error) return fail(error.message);
+  const rows = (data ?? []) as unknown as { key: string; media: MediaAsset | null }[];
+  return { ok: true, data: Object.fromEntries(rows.filter((r) => r.media).map((r) => [r.key, r.media!])) };
 }

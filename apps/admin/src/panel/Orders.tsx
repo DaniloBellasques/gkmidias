@@ -17,12 +17,23 @@ export function Orders() {
   const [status, setStatus] = useState<"" | "open" | OrderStatus>("open");
   const [q, setQ] = useState("");
 
+  const [fresh, setFresh] = useState(false);
   useEffect(() => {
-    void supabase!
+    const load = () => supabase!
       .from("orders")
       .select("id, code, status, event_date, start_time, team, opponent, total_cents, created_at, customer:customers(name)")
       .order("event_date", { ascending: true })
       .then(({ data, error }) => (error ? setError(friendly(error.message)) : setRows((data ?? []) as unknown as Row[])));
+    void load();
+    // pedido feito no site aparece aqui na hora (Supabase Realtime, respeitando as regras de acesso);
+    // sem Realtime, a lista também se atualiza ao voltar para a aba
+    const ch = supabase!.channel("pedidos").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (p) => {
+      if (p.eventType === "INSERT") setFresh(true);
+      void load();
+    }).subscribe();
+    const onFocus = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { void supabase!.removeChannel(ch); document.removeEventListener("visibilitychange", onFocus); };
   }, []);
 
   const list = useMemo(() => {
@@ -41,6 +52,7 @@ export function Orders() {
       <div className="page-head">
         <h1>Pedidos</h1>
         {waiting > 0 && <span className="status is-pub">{waiting} para aprovar</span>}
+        {fresh && <span className="status is-new" role="status">Pedido novo chegou</span>}
       </div>
       <div className="filters">
         <label className="grow">
@@ -70,8 +82,8 @@ export function Orders() {
               <tr key={r.id}>
                 <td className="nowrap">{fmtDay(r.event_date)} {r.start_time.slice(0, 5)}</td>
                 <td><Link className="row-link" to={`/pedidos/${r.id}`}>{r.team}{r.opponent ? ` x ${r.opponent}` : ""}</Link><span className="muted"> · {r.code}</span></td>
-                <td className="nowrap">{formatBRL(r.total_cents)}</td>
-                <td>{r.customer?.name ?? "—"}</td>
+                <td className="nowrap" data-label="Total">{formatBRL(r.total_cents)}</td>
+                <td data-label="Cliente">{r.customer?.name ?? "—"}</td>
                 <td><span className={`status ${r.status === "requested" ? "is-pub" : ""}`}>{ORDER_STATUS_LABEL[r.status]}</span></td>
               </tr>
             ))}

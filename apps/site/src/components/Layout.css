@@ -30,25 +30,34 @@
   min-height: 76px;
 }
 
-.wordmark {
+/* logo oficial sobre placa clara (as letras são azul-marinho) */
+.brand-link {
   display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
   text-decoration: none;
-  font-family: var(--font-display);
-  line-height: 1;
+  border-radius: 12px;
 }
-.wm-gk {
-  font-size: 1.9rem;
-  font-weight: 900;
-  font-stretch: 125%;
-  letter-spacing: -0.03em;
+.brand-plate {
+  display: inline-flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.6);
 }
-.wm-midias {
-  font-size: 1.05rem;
-  font-weight: 700;
-  font-stretch: 110%;
-  color: var(--sky);
+.brand-header {
+  padding: 4px 10px;
+}
+.brand-header .brand-img {
+  display: block;
+  height: 48px;
+  width: auto;
+}
+.brand-footer {
+  padding: 8px 14px;
+}
+.brand-footer .brand-img {
+  display: block;
+  height: 96px;
+  width: auto;
 }
 
 .nav {
@@ -169,17 +178,6 @@
   gap: 12px;
   align-content: start;
 }
-.foot-mark {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-stretch: 125%;
-  font-size: clamp(5rem, 14vw, 11rem);
-  line-height: 0.8;
-  letter-spacing: -0.04em;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--chalk);
-}
 .foot-col {
   display: grid;
   gap: 10px;
@@ -213,4 +211,19 @@
   .foot-brand {
     grid-column: 1 / -1;
   }
+}
+
+.foot-credit {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--chalk);
+}
+.foot-credit a {
+  color: rgb(255 255 255 / 0.75);
+  font-weight: 700;
+  text-decoration: none;
+}
+.foot-credit a:hover {
+  color: var(--gold-light);
 }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/sb";
-import { Panel } from "./panel/Panel";
+import { Panel, StudioLogo } from "./panel/Panel";
 import "./admin.css";
 
 /**
- * GK Admin — Fase 3: acesso da equipe.
+ * GK Studio — acesso da equipe.
  * Login por link mágico (Supabase Auth) + verificação de cadastro na equipe (função is_staff).
  * Depois do acesso confirmado, abre o painel (Etapa 6: eventos, equipes, campeonatos e fotos).
  */
@@ -43,7 +43,7 @@ export default function App() {
             else setSent(true);
           }}
         >
-          <h1>Entrar no GK Admin</h1>
+          <h1>Entrar no GK Studio</h1>
           {sent ? (
             <p>Enviamos um link de acesso para {email}. Abra no mesmo aparelho.</p>
           ) : (
@@ -71,7 +71,7 @@ export default function App() {
   if (isStaff === null)
     return (
       <Shell>
-        <p className="muted">Verificando acesso…</p>
+        <p className="muted" role="status">Verificando acesso…</p>
       </Shell>
     );
 
@@ -81,7 +81,7 @@ export default function App() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="shell">
-      <p className="brand"><strong>GK</strong> Admin</p>
+      <StudioLogo big />
       {children}
     </main>
   );

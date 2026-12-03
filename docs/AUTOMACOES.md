@@ -20,7 +20,12 @@ Cada automação, onde ela mora e como é testada. Nenhuma foi removida no redes
 | Termos | Pedido só sai com o aceite; a versão aceita fica gravada | `create_booking_request` (0008) | banco bloco 15a, e2e "exige aceite" |
 | Autorização de imagem | Responsável assina pelo site, recebe protocolo; CPF mascarado no comprovante | `/autorizacao` + `sign_consent` | banco bloco 11 |
 | LGPD | Páginas de privacidade, termos, pagamentos e cookies; aviso de cookies; IP guardado só como hash | `pages/Legal.tsx`, `CookieNotice.tsx`, `hit_rate_limit` | e2e, banco bloco 18b |
-| Conteúdo do site | Fotos da abertura, equipe, textos e portfólio editados no Studio → Conteúdo | `team_members`, `site_texts`, `hero_slides`, `media_assets.in_portfolio` (0009) | banco blocos 17b a 17d, testes simulados do Studio |
+| Gerenciar Site | Abertura, banners, portfólio, galerias, equipe (2 fotos por pessoa), foto de cada serviço, textos, logo e redes sociais editados no Studio; o site lê do banco e muda sem publicar de novo | `apps/admin/src/panel/Site.tsx`, `site_texts`, `site_images`, `hero_slides`, `team_members`, `settings` (0009, 0014) | banco blocos 17 e 20, e2e `studio_cms` |
+| Fotos | Rascunho no bucket privado → publicar (com autorização de imagem) → público; despublicar volta ao privado; trocar mantém textos e posição; apagar remove todas as versões. Sem metadados, versões 640–1920 px em JPEG e WebP, sem ampliar | `apps/admin/src/lib/media.ts`, `MediaLibrary.tsx`, buckets `media` e `privado` (0014) | banco bloco 20d, e2e `studio_cms` e `seguranca` |
+| Horário do jogo | Seletor próprio (HH:MM digitado, setas, atalhos 08:00 a 20:00, teclado); resumo mostra horário do jogo e período reservado; fuso America/Sao_Paulo | `TimePicker.tsx`, `Agendar.tsx`, `create_booking_request` (0014) | banco bloco 20a, e2e `horario` |
+| Jogo repetido e horário lotado | O mesmo jogo (WhatsApp, data, horário) não entra duas vezes; período com a equipe toda ocupada é recusado | `create_booking_request` (0014) | banco blocos 20b e 20c, e2e `horario` |
+| Pedido novo no Studio | Aparece na lista na hora, com aviso, sem recarregar | Realtime na tabela `orders` (0014) + `Orders.tsx` | e2e `pedidos_studio` |
+| QR do Pix | Página do pedido mostra o QR além do copia e cola | `Pedido.tsx` | e2e `contratacao` |
 | Páginas de compartilhamento | Cada evento publicado ganha página própria, sitemap e prévia; o botão do Studio reconstrói o site | `scripts/prerender.mjs` + Edge Function `site-rebuild` | build |
 | Limite de tentativas | 6 pedidos e 10 autorizações por hora por IP; 30 cálculos de deslocamento | gatilhos da 0010 e `travel-quote` | banco bloco 18a |
 

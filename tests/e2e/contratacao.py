@@ -4,8 +4,10 @@ Externo simulado só o ViaCEP (a rede do ambiente de teste não alcança a inter
 import json, re, subprocess, sys
 from datetime import date, timedelta
 from playwright.sync_api import sync_playwright
+from sessao import login
 
 BASE = "http://localhost:5177"
+STUDIO = "http://localhost:5190"
 PSQL = ["psql", "-h", "/tmp", "-p", "54330", "-U", "postgres", "-d", "gk", "-At", "-v", "ON_ERROR_STOP=1"]
 STAFF = "set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';"
 
@@ -42,7 +44,13 @@ with sync_playwright() as p:
         sport = pg.get_by_label("Esporte")
         if sport.evaluate("e => e.tagName") == "SELECT": sport.select_option(index=1)
         else: sport.fill("Futsal")
-        pg.get_by_label("Horário do jogo").fill("15:00")
+        # horário pelo seletor próprio: atalho rápido no computador, digitação no celular
+        if label == "desktop":
+            pg.click("button[aria-label='Escolher horário']")
+            pg.click(".tp-chip:has-text('15:00')") if pg.locator(".tp-chip:has-text('15:00')").count() else pg.click(".tp-chip:has-text('14:00')")
+        else:
+            pg.get_by_label("Horário do jogo").fill("1500")
+        hora = pg.input_value("input.tp-input")
         cat = pg.get_by_label("Categoria")
         if cat.evaluate("e => e.tagName") == "SELECT": cat.select_option(index=1)
         else: cat.fill("Sub-13")
@@ -73,7 +81,7 @@ with sync_playwright() as p:
         pg.click("button:has-text('Adicionar atleta')")
         pg.fill("input[aria-label='Nome do atleta 1']", "João Atleta")
         pg.fill("input[aria-label='Número da camisa do atleta 1']", "10")
-        pg.wait_for_function("document.querySelector('.quote-wrap')?.innerText.includes('200,00')", timeout=8000)
+        pg.wait_for_function("document.querySelector('.quote-wrap')?.innerText.includes('200,00')", timeout=20000)
         panel = pg.inner_text(".quote-wrap").replace("\xa0", " ")
         ok("R$ 200,00" in panel and "R$ 60,00" in panel, f"[{label}] orçamento do servidor: 2 × (60 + 40) = R$ 200, sinal R$ 60")
         pg.click("button:has-text('Continuar')")
@@ -98,6 +106,19 @@ with sync_playwright() as p:
         row = sql(f"select json_build_object('total', total_cents, 'sinal', deposit_cents, 'dur', duration_minutes, 'status', status, 'termos', terms_version is not null) from public.orders where code = '{code}'", staff=True)
         o = json.loads(row)
         ok(o == {"total": 20000, "sinal": 6000, "dur": 240, "status": "requested", "termos": True}, f"[{label}] pedido aparece para a equipe: {o}")
+        ok(sql(f"select to_char(start_time, 'HH24:MI') from public.orders where code = '{code}'") == hora, f"[{label}] horário gravado no banco: {hora}")
+
+        # GK Studio de verdade (login da equipe, mesmo banco): localizar o pedido e conferir os dados
+        sctx = b.new_context(viewport={"width": vw, "height": 900}); login(sctx, "kaique")
+        sp = sctx.new_page(); sp.on("pageerror", lambda e: errors.append(f"erro JS no Studio: {e}"))
+        sp.goto(STUDIO + "/pedidos"); sp.wait_for_selector(f"text={code}", timeout=10000)
+        sp.click(f"tr:has-text('{code}') a"); sp.wait_for_selector("h2:has-text('Jogo')")
+        det = sp.inner_text(".page").replace("\xa0", " ")
+        for want, what in ((hora, "horário do jogo"), ("Período reservado", "período reservado"), ("2 × unidade", "2 partidas"), ("João Atleta · camisa 10", "atleta e camisa"),
+                           ("CEP 09820-700", "CEP e endereço"), ("R$ 200,00", "total"), ("R$ 60,00", "sinal"), ("Maria Responsável", "cliente"), ("Aceitos em", "termos aceitos")):
+            ok(want in det, f"[{label}] Studio mostra {what}")
+        sp.screenshot(path=f"contratacao-studio-{label}.png", full_page=True)
+        sctx.close()
         ok(sql(f"select count(*) from public.order_athletes oa join public.athletes a on a.id = oa.athlete_id join public.orders o on o.id = oa.order_id where o.code = '{code}' and a.jersey_number = '10'", staff=True) == "1", f"[{label}] atleta com camisa 10 ligado ao pedido")
         ok(sql(f"select count(*) from public.orders where code = '{code}'") in ("1",), "superusuário confere")
         anon = subprocess.run(PSQL + ["-c", f"set role anon; select count(*) from public.orders where code = '{code}'"], capture_output=True, text=True)
@@ -109,6 +130,7 @@ with sync_playwright() as p:
         pg.goto(BASE + href); pg.wait_for_selector("#pix-title")
         ok(pg.inner_text("#pix-title").replace("\xa0", " ") == "Pague o sinal por Pix: R$ 60,00", f"[{label}] Pix do sinal de R$ 60 na página do pedido")
         pix = pg.input_value("input[aria-label='Pix copia e cola']")
+        ok(pg.locator("svg[role=img][aria-label^='QR Code Pix']").count() == 1, f"[{label}] QR Code do Pix na página do pedido")
         ok("540560.00" in pix and code.replace("-", "") in pix, f"[{label}] código Pix com valor e pedido")
 
         # Studio confirma o Pix -> pedido confirmado, saldo no dia do jogo

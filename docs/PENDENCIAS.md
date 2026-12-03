@@ -8,6 +8,7 @@
 - [x] Saldo de 70% no dia do jogo; sinal devolvido se o cliente cancelar até 24 h antes; a GK cancelando, sempre devolve (02/12/2026)
 - [ ] Texto do termo de autorização revisado por advogado (hoje é rascunho e o sistema impede ativar sem revisão)
 - [x] Supabase: projeto GK-MIDIAS-PROD em São Paulo, migrações aplicadas (02/12/2026)
+- [x] Supabase: migração 0014 (Gerenciar Site, fotos, horário) aplicada (02/12/2026)
 - [ ] Supabase: desligar cadastro aberto, URLs do Auth, convidar Kaique e Ana Clara, cadastrar na equipe, segredos das Edge Functions (ver PUBLICACAO-NETLIFY.md)
 - [ ] OpenRouteService (chave gratuita) e endereço-base. Mercado Pago não é mais necessário: pagamento por Pix direto
 - [ ] Confirmar que os dados do banco antigo são só de teste e podem ficar fora da migração (ver MIGRACAO-E-ROLLBACK.md)
@@ -23,13 +24,13 @@
 
 - [ ] @ do Instagram, WhatsApp oficial, e-mail e link da Banlek (tabela `settings`)
 - [ ] Lista de esportes e categorias (tabela `sports`)
-- [ ] Logotipo em SVG com versão clara para fundo escuro (o site usa hoje um wordmark tipográfico provisório)
+- [x] Logo oficial aplicada no site e no Studio (menu, rodapé, favicons, ícones do app, imagem de compartilhamento), sem alteração (02/12/2026). Pode ser trocada no Studio → Gerenciar Site → Identidade visual. Uma versão em SVG ainda deixaria o logo mais nítido em telas grandes
 - [x] Textos institucionais confirmados (02/12/2026)
 - [ ] WhatsApp Business Platform: conta verificada e mensagens-modelo aprovadas
 - [ ] Domínio próprio (opcional): hoje `VITE_SITE_URL` é https://gk-midias.netlify.app, no `netlify.toml`
 - [ ] Build Hook do Netlify guardado no segredo `SITE_BUILD_HOOK_URL` do Supabase (botão "Atualizar prévias do site")
 - [ ] Trocar a foto ilustrativa do estádio (fundo padrão das faixas das páginas internas e imagem de compartilhamento) por uma foto real da GK
-- [ ] QR code do Pix na página do pedido: hoje só o copia e cola (a biblioteca de QR não pôde ser instalada neste ambiente)
+- [x] QR code do Pix na página do pedido, junto do copia e cola (02/12/2026)
 - [ ] Código das outras versões publicadas (gk-midias.netlify.app, gk-midia.netlify.app, GK Studio), se houver algo aprovado nelas que precise entrar aqui
 - [ ] Vídeo de referência mencionado no primeiro briefing
 
@@ -65,3 +66,12 @@
 19. Publicação no Netlify, nos endereços atuais, só depois da aprovação final.
 20. Equipe na página inicial: Kaique (fundador, fotografia e vídeo) e Ana Clara (equipe GK Mídias), sem cargos inventados; textos, fotos e equipe editáveis no Studio.
 21. Agendamento com número de partidas (1 a 10) e atletas com número da camisa.
+
+## Decisões do briefing "Finalização, integração e experiência do usuário" (02/12/2026)
+
+22. Studio com barra lateral e a área **Gerenciar Site** (visão geral, página inicial, portfólio, galerias, equipe, serviços e preços, identidade visual, textos, contato, redes sociais, configurações comerciais).
+23. Fotos novas entram como rascunho no bucket privado; só vão para o bucket público ao publicar, com a confirmação de autorização de imagem. Despublicar devolve ao privado. Apagar remove o arquivo e todas as versões.
+24. Cada foto é otimizada no navegador antes de subir: sem metadados (localização da câmera some), versões de 640 a 1920 px em JPEG e WebP, nunca ampliada.
+25. "Quem faz a GK" com duas fotos por pessoa, legendas e a frase da Ana Clara com barra e assinatura em dourado.
+26. Horário do jogo escolhido num seletor próprio (digitação HH:MM, setas, atalhos); o pedido mostra o horário do jogo e o período reservado para a cobertura. O servidor recusa o mesmo jogo enviado duas vezes e horário com a equipe toda ocupada.
+27. Preços e serviços: só o responsável altera. Pedidos antigos guardam o valor da época.

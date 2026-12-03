@@ -1,0 +1,184 @@
+/* Seletor de horário: mesmo campo dos demais, painel azul-marinho com detalhes dourados */
+.tp {
+  position: relative;
+}
+.tp-control {
+  position: relative;
+}
+.tp-input {
+  padding-right: 56px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.tp-toggle {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gold);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.tp-toggle svg,
+.tp-step svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tp-toggle:hover,
+.tp.is-open .tp-toggle {
+  background: rgb(198 160 74 / 0.14);
+}
+.tp-toggle:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 0;
+}
+
+.tp-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(340px, 100%);
+  min-width: min(280px, calc(100vw - 2 * var(--gutter, 20px)));
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--navy-900, #0a1931) 0%, var(--navy-950, #07172f) 100%);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.75);
+  display: grid;
+  gap: 14px;
+  transform-origin: top left;
+  animation: tp-in 0.18s var(--ease-out, ease-out);
+}
+@keyframes tp-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-panel {
+    animation: none;
+  }
+}
+
+.tp-spins {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.tp-colon {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--gold);
+  padding-bottom: 22px;
+}
+.tp-spin {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.tp-step {
+  width: 48px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.tp-step:hover {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+.tp-value {
+  min-width: 76px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
+  background: rgb(198 160 74 / 0.12);
+  border: 1px solid rgb(198 160 74 / 0.45);
+}
+.tp-value:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.tp-label {
+  font-size: 0.78rem;
+  color: var(--mist);
+}
+.tp-tip {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--mist);
+  text-align: center;
+}
+
+.tp-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.tp-chip {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+.tp-chip:hover {
+  border-color: var(--gold);
+}
+.tp-chip.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--navy-950, #07172f);
+}
+.tp-chip:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.tp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tp-actions .btn {
+  min-height: 44px;
+}
+@media (max-width: 380px) {
+  .tp-panel {
+    padding: 14px;
+  }
+  .tp-quick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tp-actions .btn {
+    flex: 1;
+  }
+}
