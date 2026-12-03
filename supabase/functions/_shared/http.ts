@@ -8,7 +8,7 @@ export const cors = {
 
 /**
  * Deno.serve com CORS restrito: ALLOWED_ORIGIN aceita uma lista separada por vírgula
- * (ex.: "https://gk-midias.netlify.app,https://gk-midias-studio.netlify.app").
+ * (ex.: "https://gkmidias.netlify.app,https://gkmidiastudio.netlify.app").
  * Origem fora da lista: a resposta sai sem Access-Control-Allow-Origin e o navegador a bloqueia.
  * Sem ALLOWED_ORIGIN: libera qualquer origem (só para desenvolvimento).
  */

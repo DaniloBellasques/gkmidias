@@ -27,11 +27,11 @@
 - [x] Logo oficial aplicada no site e no Studio (menu, rodapé, favicons, ícones do app, imagem de compartilhamento), sem alteração (02/12/2026). Pode ser trocada no Studio → Gerenciar Site → Identidade visual. Uma versão em SVG ainda deixaria o logo mais nítido em telas grandes
 - [x] Textos institucionais confirmados (02/12/2026)
 - [ ] WhatsApp Business Platform: conta verificada e mensagens-modelo aprovadas
-- [ ] Domínio próprio (opcional): hoje `VITE_SITE_URL` é https://gk-midias.netlify.app, no `netlify.toml`
+- [ ] Domínio próprio (opcional): hoje `VITE_SITE_URL` é https://gkmidias.netlify.app, no `netlify.toml`
 - [ ] Build Hook do Netlify guardado no segredo `SITE_BUILD_HOOK_URL` do Supabase (botão "Atualizar prévias do site")
 - [ ] Trocar a foto ilustrativa do estádio (fundo padrão das faixas das páginas internas e imagem de compartilhamento) por uma foto real da GK
 - [x] QR code do Pix na página do pedido, junto do copia e cola (02/12/2026)
-- [ ] Código das outras versões publicadas (gk-midias.netlify.app, gk-midia.netlify.app, GK Studio), se houver algo aprovado nelas que precise entrar aqui
+- [ ] Código das outras versões publicadas (gkmidias.netlify.app, gk-midia.netlify.app, GK Studio), se houver algo aprovado nelas que precise entrar aqui
 - [ ] Vídeo de referência mencionado no primeiro briefing
 
 ## Decisões tomadas (01/12/2026)

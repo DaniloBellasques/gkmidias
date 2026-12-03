@@ -2,8 +2,8 @@
 
 Endereços que continuam os mesmos:
 
-- Site: https://gk-midias.netlify.app
-- GK Studio: https://gk-midias-studio.netlify.app
+- Site: https://gkmidias.netlify.app
+- GK Studio: https://gkmidiastudio.netlify.app
 
 **Nada foi publicado.** As versões que estão no ar hoje continuam intactas até a aprovação final. Os passos abaixo trocam a versão no ar e só devem ser feitos depois dessa aprovação.
 
@@ -20,8 +20,8 @@ Endereços que continuam os mesmos:
 
 1. **Authentication → Sign In / Providers → Email:** desligar "Allow new users to sign up". Só a equipe entra, por convite.
 2. **Authentication → URL Configuration:**
-   - Site URL: `https://gk-midias-studio.netlify.app`
-   - Redirect URLs: `https://gk-midias-studio.netlify.app/**` (e `http://localhost:*/**` se for testar no computador)
+   - Site URL: `https://gkmidiastudio.netlify.app`
+   - Redirect URLs: `https://gkmidiastudio.netlify.app/**` (e `http://localhost:*/**` se for testar no computador)
 3. **Authentication → Users → Invite user:** convidar o e-mail do Kaique e o da Ana Clara. O acesso é por link mágico enviado ao e-mail.
 4. **Cadastrar a equipe** (SQL Editor), trocando os e-mails:
    ```sql
@@ -35,7 +35,7 @@ Endereços que continuam os mesmos:
 
    | Segredo | Valor |
    | --- | --- |
-   | `ALLOWED_ORIGIN` | `https://gk-midias.netlify.app,https://gk-midias-studio.netlify.app` |
+   | `ALLOWED_ORIGIN` | `https://gkmidias.netlify.app,https://gkmidiastudio.netlify.app` |
    | `ORS_API_KEY` | chave gratuita do OpenRouteService (sem ela, o deslocamento fica "a calcular") |
    | `SITE_BUILD_HOOK_URL` | Build Hook do site no Netlify (passo 3.4) |
 
@@ -47,7 +47,7 @@ Endereços que continuam os mesmos:
 
 Os dois sites já existem no Netlify. Em cada um, **Site configuration → Build & deploy**:
 
-### 3.1 Site (`gk-midias`)
+### 3.1 Site (`gkmidias`)
 
 | Campo | Valor |
 | --- | --- |
@@ -58,7 +58,7 @@ Os dois sites já existem no Netlify. Em cada um, **Site configuration → Build
 
 Variáveis (Environment variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. O `VITE_SITE_URL` já está no `netlify.toml`.
 
-### 3.2 GK Studio (`gk-midias-studio`)
+### 3.2 GK Studio (`gkmidiastudio`)
 
 | Campo | Valor |
 | --- | --- |

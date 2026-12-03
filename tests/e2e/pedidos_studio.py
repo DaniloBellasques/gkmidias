@@ -56,7 +56,7 @@ with sync_playwright() as p:
             pg.wait_for_selector("input[aria-label='Link do pedido']", timeout=8000)
             link = pg.input_value("input[aria-label='Link do pedido']")
             ok(sql(f"select access_token_hash from orders where id = '{a_id}'") != old, "novo link do cliente invalida o anterior")
-            s = b.new_page(); s.goto(link.replace("https://gk-midias.netlify.app", SITE).replace("http://localhost:5177", SITE)); s.wait_for_selector("#pix-title", timeout=10000)
+            s = b.new_page(); s.goto(link.replace("https://gkmidias.netlify.app", SITE).replace("http://localhost:5177", SITE)); s.wait_for_selector("#pix-title", timeout=10000)
             ok("saldo" in s.inner_text("#pix-title"), "o link novo abre o pedido no site (saldo a pagar)")
             s.close()
 

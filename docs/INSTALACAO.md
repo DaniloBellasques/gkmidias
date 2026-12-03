@@ -22,7 +22,7 @@ Preencha os dois `.env` com:
 | --- | --- |
 | `VITE_SUPABASE_URL` | `https://dqortshtztaikzrwrlel.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | chave **anon** do projeto (Supabase → Project Settings → API Keys → Legacy API keys) |
-| `VITE_SITE_URL` | `https://gk-midias.netlify.app` |
+| `VITE_SITE_URL` | `https://gkmidias.netlify.app` |
 
 Só chaves públicas vão nesses arquivos. Os `.env` estão no `.gitignore` e não sobem para o GitHub. A chave `service_role` nunca entra no site nem no Studio.
 

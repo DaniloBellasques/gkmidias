@@ -1,4 +1,4 @@
-# Site público da GK Mídias — https://gk-midias.netlify.app
+# Site público da GK Mídias — https://gkmidias.netlify.app
 # No Netlify: Base directory = apps/site · Package directory = apps/site.
 # O Netlify detecta o pnpm (packageManager no package.json da raiz) e instala o monorepo inteiro.
 # Variáveis no painel do Netlify (Site configuration → Environment variables):
@@ -9,7 +9,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  VITE_SITE_URL = "https://gk-midias.netlify.app"
+  VITE_SITE_URL = "https://gkmidias.netlify.app"
 
 # páginas pré-renderizadas (eventos.html, termos.html...) são servidas pelo Netlify antes desta regra;
 # o resto (ex.: /pedido/GK-XXXX) cai na casca da aplicação, sem as tags da página inicial

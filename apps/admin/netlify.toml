@@ -1,4 +1,4 @@
-# GK Studio (painel da equipe) — https://gk-midias-studio.netlify.app
+# GK Studio (painel da equipe) — https://gkmidiastudio.netlify.app
 # No Netlify: Base directory = apps/admin · Package directory = apps/admin.
 # Variáveis: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY e VITE_SITE_URL (endereço do site, para os links).
 # A chave service_role NUNCA vai para o Netlify: o painel usa só o login da equipe + RLS.
@@ -8,7 +8,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  VITE_SITE_URL = "https://gk-midias.netlify.app"
+  VITE_SITE_URL = "https://gkmidias.netlify.app"
 
 [[redirects]]
   from = "/*"
@@ -18,7 +18,7 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://gk-midias.netlify.app; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://gkmidias.netlify.app; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"

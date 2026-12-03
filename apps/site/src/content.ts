@@ -1,6 +1,6 @@
 /**
  * Textos institucionais. Só entra aqui informação confirmada ou já publicada pela GK.
- * Textos vindos do site anterior (gk-midias.netlify.app) e dos destaques do Instagram; confirmados pelo Danilo em 02/12/2026.
+ * Textos vindos do site anterior (gkmidias.netlify.app) e dos destaques do Instagram; confirmados pelo Danilo em 02/12/2026.
  */
 export const content = {
   // frase do site anterior (confirmada)
