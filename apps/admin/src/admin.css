@@ -188,7 +188,7 @@ legend { font-weight: 800; padding: 0 6px; margin-left: -6px; }
 .side-group:first-child { margin-top: 4px; }
 .side-foot { margin: auto 12px 0; padding-top: 24px; font-size: .76rem; color: var(--muted); }
 .scrim { display: none; }
-.page { grid-column: 2; width: 100%; max-width: 1160px; }
+.page { grid-column: 2; width: 100%; max-width: 1160px; align-content: start; }
 .studio-logo { display: inline-flex; align-items: center; gap: 10px; }
 .studio-logo .plate { display: inline-flex; background: #fff; border-radius: 10px; padding: 3px 8px; box-shadow: 0 0 0 1px rgb(198 160 74 / .5); }
 .studio-logo img { display: block; height: 40px; width: auto; }
