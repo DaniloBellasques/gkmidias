@@ -6,7 +6,7 @@ Monorepo com o site público, o painel da equipe (GK Studio) e o banco compartil
 
 - **Front-end:** React 19, Vite, TypeScript, React Router (site e Studio), sem framework de UI.
 - **Banco e back-end:** Supabase (Postgres 16 com RLS e funções `security definer`, Auth por link mágico, Storage, Realtime, Edge Functions em Deno).
-- **Pagamento:** Pix do sinal pelo Mercado Pago (API de pagamentos + webhook assinado); Pix direto na chave da GK quando o automático está desligado.
+- **Pagamento:** Pix direto na chave da GK (BR Code do Banco Central gerado no banco), comprovante enviado pelo cliente e confirmação manual do responsável no Studio. Sem gateway.
 - **Rotas (opcional):** OpenRouteService, para deslocamento cobrado por km.
 - **Hospedagem:** Netlify (dois sites: `gkmidias` e `gkmidiastudio`).
 - **Testes:** Vitest (regras), SQL no Postgres 16 (banco), Playwright (site e Studio no navegador).
@@ -17,8 +17,8 @@ apps/site        site público (React + Vite): início, /agendar, /eventos, /aut
 apps/admin       GK Studio (React + Vite): pedidos, agenda, clientes, financeiro, eventos e Gerenciar Site (fotos, textos, equipe, logo, preços)
 packages/core    regras de negócio em TypeScript: preço, partidas, deslocamento, sinal 30/70, Pix, validações
 supabase/
-  migrations/    banco completo, em ordem (0001 a 0015): tabelas, RLS, funções, conteúdo inicial
-  functions/     Edge Functions: payment-pix, payment-webhook, payment-create, travel-quote, site-rebuild, notify
+  migrations/    banco completo, em ordem (0001 a 0018): tabelas, RLS, funções, conteúdo inicial
+  functions/     Edge Functions: payment-proof, travel-quote, site-rebuild, notify (payment-pix, payment-create e payment-webhook desativadas: respondem 410)
   tests/         testes do banco (Postgres 16 local)
 tests/e2e/       testes ponta a ponta (contratação, Gerenciar Site, horário, Studio, segurança, identidade, Pix): bash tests/e2e/rodar.sh
 docs/            manuais, relatórios e pendências
@@ -43,7 +43,7 @@ docs/            manuais, relatórios e pendências
 - **Partidas multiplicam preço e duração** (1 a 10 por pedido).
 - **Sinal de 30% e saldo de 70%.** Sinal + saldo = total, sempre.
 - **Deslocamento configurável.** Desligado: sem CEP obrigatório e sem taxa. Ligado: taxa fixa ou por km a partir do CEP de origem, definida pelo responsável; sem chave de rotas, "a calcular". Nenhuma distância é inventada.
-- **Data só trava com o sinal confirmado.** Com o Pix automático, o horário fica segurado pelo prazo (30 min) e só é confirmado pelo aviso do Mercado Pago. Sem sinal confirmado duas vezes, sem pagamento acima do total.
+- **Data só trava com o sinal confirmado.** Com o Pix automático, o horário fica segurado pelo prazo (30 min) e só é confirmado quando o responsável confere o Pix no banco e confirma no Studio (o comprovante sozinho não confirma). Sem sinal confirmado duas vezes, sem pagamento acima do total.
 - **Conflito de agenda impossível por pessoa** (restrição no banco).
 - **Visitante não lê nenhuma tabela administrativa.** Chave Pix nunca exposta fora do link do pedido.
 - **Cancelamento:** cliente até 24 h antes recebe o sinal de volta; depois disso, fica com a GK. A GK cancelando, sempre devolve.
@@ -74,7 +74,7 @@ Detalhes em [docs/INSTALACAO.md](docs/INSTALACAO.md).
 | Onde | O quê |
 | --- | --- |
 | `apps/*/.env` (local) e variáveis do Netlify | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (públicas) e `VITE_SITE_URL` |
-| Supabase → Edge Functions → Secrets | `ALLOWED_ORIGIN`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `ORS_API_KEY`, `SITE_BUILD_HOOK_URL` |
+| Supabase → Edge Functions → Secrets | `ALLOWED_ORIGIN`, `ORS_API_KEY` (opcional, cálculo por km), `SITE_BUILD_HOOK_URL` |
 | GK Studio → Gerenciar Site | Pix (chave, automático e prazo), deslocamento, prazos, contato, redes, textos, fotos, preços |
 
 Nenhum segredo fica no repositório. A chave `service_role` só existe dentro das Edge Functions.

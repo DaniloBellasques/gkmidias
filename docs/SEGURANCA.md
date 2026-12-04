@@ -12,7 +12,7 @@ Revisão de 02/12/2026, feita no código e no projeto Supabase GK-MIDIAS-PROD (s
 | `.env` no GitHub | Só `.env.example` está no repositório; `.env` está no `.gitignore` |
 | Cobrança em dobro | Pedido travado durante o registro; sinal não é confirmado duas vezes; valor nunca passa do total |
 | Idempotência | Cada aviso de pagamento é gravado uma vez (`payment_events`, chave única); repetido, é ignorado |
-| Assinatura de webhook | `payment-webhook` confere HMAC-SHA256 com comparação em tempo constante (função não publicada, Mercado Pago sem uso) |
+| Assinatura de webhook | `payment-webhook` confere HMAC-SHA256 com comparação em tempo constante (função desativada, responde 410; Mercado Pago sem uso) |
 | Limite de tentativas | Pedidos 6/h, autorizações 10/h e deslocamento 30/h por IP |
 | XSS | Nenhum `innerHTML`/`dangerouslySetInnerHTML`; React escapa tudo; CSP sem `unsafe-inline` em scripts |
 | Arquivos | Buckets `media` (público, só fotos publicadas) e `privado` (rascunhos e despublicadas, lido só pela equipe com URL assinada); os dois aceitam só JPEG, PNG e WebP até 15 MB; só a equipe envia, move ou apaga. Metadados das fotos (inclusive localização) removidos antes do envio |
@@ -86,3 +86,13 @@ Corrigido na 0012: três funções de gatilho que eram chamáveis pela API e nov
 2. Backup: o plano gratuito não oferece cópias automáticas para baixar. Exportar o banco toda semana (`supabase db dump`) ou passar para o plano Pro, que guarda cópias diárias.
 3. Usar chave Pix aleatória em vez do CPF.
 4. Rever os avisos do verificador do Supabase a cada nova migração.
+
+### Migrações 0017 e 0018 — Pix direto (04/12/2026)
+
+- O Mercado Pago saiu: `payment-pix`, `payment-create` e `payment-webhook` respondem 410. A parte da 0015 sobre "confirmação só pelo webhook" foi substituída pela conferência manual abaixo.
+- Valores do Pix só no banco; o BR Code é montado no banco com a chave cadastrada e guardado no pagamento (trocar a chave não muda Pix antigos).
+- Comprovante sozinho não confirma: vai para "Aguardando conferência"; só o responsável (owner) confirma, com o identificador da transação, ou recusa, com o motivo.
+- Mesmo comprovante (SHA-256) e mesmo identificador de transação não servem para dois pedidos (índices únicos).
+- Bucket `comprovantes` privado; só a equipe lê, por URL assinada de 5 minutos. A gravação passa pela função `payment-proof`, que confere o conteúdo real (JPG, PNG, WebP, PDF), 5 MB e 10 envios por hora por IP; as funções internas `proof_target` e `register_payment_proof` só aceitam a chave de serviço.
+- Chave Pix: só o responsável altera; gatilho valida CPF/CNPJ (dígitos), celular, e-mail e chave aleatória; alterações no `audit_log`.
+- Auditoria de chaves (04/12/2026): os 5 projetos do Netlify só têm a URL do Supabase e a chave pública (anon/publishable); nenhum segredo nos builds, no histórico do Git, em variáveis `VITE_` nem nas respostas das funções.

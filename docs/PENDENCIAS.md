@@ -10,7 +10,9 @@
 - [x] Supabase: projeto GK-MIDIAS-PROD em São Paulo, migrações aplicadas (02/12/2026)
 - [x] Supabase: migração 0014 (Gerenciar Site, fotos, horário) aplicada (02/12/2026)
 - [ ] Supabase: desligar cadastro aberto, URLs do Auth, convidar Kaique e Ana Clara, cadastrar na equipe, segredos das Edge Functions (ver PUBLICACAO-NETLIFY.md)
-- [ ] Mercado Pago: conta com chave Pix, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET` no Supabase, URL do webhook cadastrada (ver PAGAMENTOS-PIX.md). Depois, ligar o Pix automático no Studio
+- [ ] Cadastrar no Studio (Configurações de pagamento) o tipo e a chave Pix da GK, o nome do beneficiário e a cidade; depois ligar o Pix na hora (ver PAGAMENTOS-PIX.md)
+- [ ] Aplicar as migrações 0017 e 0018 no GK-MIDIAS-PROD e publicar `payment-proof` (com verificação de JWT) e as versões 410 de `payment-pix`/`payment-webhook` — depende de autorização
+- [ ] Fazer um Pix real de valor baixo para a chave da GK e conferir o fluxo inteiro (teste com dinheiro real só com autorização)
 - [ ] OpenRouteService (chave gratuita), só se o deslocamento for cobrado por km
 - [ ] Confirmar que os dados do banco antigo são só de teste e podem ficar fora da migração (ver MIGRACAO-E-ROLLBACK.md)
 - [ ] Aprovação final antes de publicar no Netlify
@@ -83,3 +85,4 @@
 29. Pedido com deslocamento "a calcular" continua passando pela equipe antes do Pix.
 30. Deslocamento ligável no Studio, com taxa fixa ou por km a partir do CEP de origem. Vem desligado. Ligado, o CEP do local é obrigatório e a taxa entra no total e no sinal. Pedidos antigos guardam o valor da época.
 31. Repositório no GitHub sem arquivos `.env`, nem no histórico.
+29. Pix direto na chave da GK, com comprovante e confirmação manual do responsável (04/12/2026). Substitui a decisão 28: nada de Mercado Pago, outro gateway ou API bancária.

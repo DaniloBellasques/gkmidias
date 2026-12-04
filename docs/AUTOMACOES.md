@@ -26,7 +26,7 @@ Cada automação, onde ela mora e como é testada. Nenhuma foi removida no redes
 | Jogo repetido e horário lotado | O mesmo jogo (WhatsApp, data, horário) não entra duas vezes; período com a equipe toda ocupada é recusado | `create_booking_request` (0014) | banco blocos 20b e 20c, e2e `horario` |
 | Pedido novo no Studio | Aparece na lista na hora, com aviso, sem recarregar | Realtime na tabela `orders` (0014) + `Orders.tsx` | e2e `pedidos_studio` |
 | QR do Pix | Página do pedido mostra o QR além do copia e cola | `Pedido.tsx` | e2e `contratacao` |
-| Pix automático do sinal | Pix dinâmico do Mercado Pago gerado na hora, horário segurado pelo prazo, confirmação só pelo webhook assinado, página atualiza sozinha, novo Pix depois do prazo | `payment-pix`, `payment-webhook`, `prepare_deposit_pix`, `confirm_provider_payment` (0015) | banco bloco 21, e2e `pix` |
+| Pix do sinal na hora | BR Code na chave da GK gerado no banco, horário segurado pelo prazo, comprovante enviado pelo cliente, aviso no Studio, confirmação manual do responsável, página atualiza sozinha, novo Pix depois do prazo | `prepare_pix_payment`, `payment-proof`, `register_payment_proof`, `review_pix_payment` (0018) | banco blocos 21 e 22, e2e `pix` |
 | Reservas vencidas | Liberadas a cada 5 minutos (pg_cron) e ignoradas na agenda mesmo antes da limpeza | `expire_holds`, `slot_available` (0015) | banco bloco 21f, e2e `pix` |
 | Deslocamento configurável | Liga/desliga, taxa fixa ou por km a partir do CEP de origem; CEP do local obrigatório quando ligado; taxa no total e no sinal | `compute_travel`, `create_booking_request` (0015), `Settings.tsx` | banco blocos 21a a 21c, e2e `pix` |
 | Páginas de compartilhamento | Cada evento publicado ganha página própria, sitemap e prévia; o botão do Studio reconstrói o site | `scripts/prerender.mjs` + Edge Function `site-rebuild` | build |
@@ -36,4 +36,4 @@ Cada automação, onde ela mora e como é testada. Nenhuma foi removida no redes
 
 - **Deslocamento:** chave gratuita do OpenRouteService e o endereço-base, R$/km e franquia preenchidos no Studio.
 - **WhatsApp automático:** conta verificada no WhatsApp Business Platform e mensagens-modelo aprovadas. Sem isso, o Studio continua com os botões de mensagem pronta.
-- **Mercado Pago:** não é usado. As funções `payment-create` e `payment-webhook` continuam no código e não foram publicadas no projeto novo.
+- **Mercado Pago:** não é usado. `payment-pix`, `payment-create` e `payment-webhook` respondem 410 (código antigo no histórico do Git).
