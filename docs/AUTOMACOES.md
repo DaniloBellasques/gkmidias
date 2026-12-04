@@ -26,6 +26,9 @@ Cada automação, onde ela mora e como é testada. Nenhuma foi removida no redes
 | Jogo repetido e horário lotado | O mesmo jogo (WhatsApp, data, horário) não entra duas vezes; período com a equipe toda ocupada é recusado | `create_booking_request` (0014) | banco blocos 20b e 20c, e2e `horario` |
 | Pedido novo no Studio | Aparece na lista na hora, com aviso, sem recarregar | Realtime na tabela `orders` (0014) + `Orders.tsx` | e2e `pedidos_studio` |
 | QR do Pix | Página do pedido mostra o QR além do copia e cola | `Pedido.tsx` | e2e `contratacao` |
+| Pix automático do sinal | Pix dinâmico do Mercado Pago gerado na hora, horário segurado pelo prazo, confirmação só pelo webhook assinado, página atualiza sozinha, novo Pix depois do prazo | `payment-pix`, `payment-webhook`, `prepare_deposit_pix`, `confirm_provider_payment` (0015) | banco bloco 21, e2e `pix` |
+| Reservas vencidas | Liberadas a cada 5 minutos (pg_cron) e ignoradas na agenda mesmo antes da limpeza | `expire_holds`, `slot_available` (0015) | banco bloco 21f, e2e `pix` |
+| Deslocamento configurável | Liga/desliga, taxa fixa ou por km a partir do CEP de origem; CEP do local obrigatório quando ligado; taxa no total e no sinal | `compute_travel`, `create_booking_request` (0015), `Settings.tsx` | banco blocos 21a a 21c, e2e `pix` |
 | Páginas de compartilhamento | Cada evento publicado ganha página própria, sitemap e prévia; o botão do Studio reconstrói o site | `scripts/prerender.mjs` + Edge Function `site-rebuild` | build |
 | Limite de tentativas | 6 pedidos e 10 autorizações por hora por IP; 30 cálculos de deslocamento | gatilhos da 0010 e `travel-quote` | banco bloco 18a |
 

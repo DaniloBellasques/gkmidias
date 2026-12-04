@@ -4,13 +4,14 @@
 
 - [ ] Originais em alta resolução das fotos do portfólio. Hoje estão abaixo de 1280 px e aparecem pequenas: `jogo-goleiro`, `jogo-futsal`, `jogo-beach-tennis` (448 px), `jogo-premiacao` (448 px), `arte-parceria` (597 px), as sete `ig-*` (480 a 518 px, baixadas do Instagram) e as artes `arte-santos-sao-paulo` e `arte-palmeiras-vasco` (1080 px). As versões "grandes" dessas fotos que estavam no site v5 eram ampliações artificiais e não foram usadas. As fotos de estúdio (Kaique e Ana Clara) estão em 1706 px ou mais.
 - [x] Tabela de preços: valores do Instagram, os mesmos do GK Studio (02/12/2026). Cobertura avulsa segue combinada pelo WhatsApp
-- [ ] Deslocamento: endereço-base, R$/km, franquia de km, taxa mínima, distância máxima, cidades isentas
+- [ ] Deslocamento: decidir se cobra. Se sim, no Studio → Configurações de deslocamento: CEP de origem e taxa fixa, ou R$/km, km sem cobrança, taxa mínima e distância máxima. Vem desligado
 - [x] Saldo de 70% no dia do jogo; sinal devolvido se o cliente cancelar até 24 h antes; a GK cancelando, sempre devolve (02/12/2026)
 - [ ] Texto do termo de autorização revisado por advogado (hoje é rascunho e o sistema impede ativar sem revisão)
 - [x] Supabase: projeto GK-MIDIAS-PROD em São Paulo, migrações aplicadas (02/12/2026)
 - [x] Supabase: migração 0014 (Gerenciar Site, fotos, horário) aplicada (02/12/2026)
 - [ ] Supabase: desligar cadastro aberto, URLs do Auth, convidar Kaique e Ana Clara, cadastrar na equipe, segredos das Edge Functions (ver PUBLICACAO-NETLIFY.md)
-- [ ] OpenRouteService (chave gratuita) e endereço-base. Mercado Pago não é mais necessário: pagamento por Pix direto
+- [ ] Mercado Pago: conta com chave Pix, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET` no Supabase, URL do webhook cadastrada (ver PAGAMENTOS-PIX.md). Depois, ligar o Pix automático no Studio
+- [ ] OpenRouteService (chave gratuita), só se o deslocamento for cobrado por km
 - [ ] Confirmar que os dados do banco antigo são só de teste e podem ficar fora da migração (ver MIGRACAO-E-ROLLBACK.md)
 - [ ] Aprovação final antes de publicar no Netlify
 - [x] Autorização de imagem das fotos do portfólio confirmada pelo Danilo (02/12/2026)
@@ -75,3 +76,10 @@
 25. "Quem faz a GK" com duas fotos por pessoa, legendas e a frase da Ana Clara com barra e assinatura em dourado.
 26. Horário do jogo escolhido num seletor próprio (digitação HH:MM, setas, atalhos); o pedido mostra o horário do jogo e o período reservado para a cobertura. O servidor recusa o mesmo jogo enviado duas vezes e horário com a equipe toda ocupada.
 27. Preços e serviços: só o responsável altera. Pedidos antigos guardam o valor da época.
+
+## Decisões do briefing "Atualização e implementação" (03/12/2026)
+
+28. Pix do sinal gerado na hora pelo Mercado Pago (integração que já existia no projeto) e confirmado só pelo webhook. Horário segurado por 30 minutos (editável, mínimo de 30). Vem desligado até as credenciais serem cadastradas.
+29. Pedido com deslocamento "a calcular" continua passando pela equipe antes do Pix.
+30. Deslocamento ligável no Studio, com taxa fixa ou por km a partir do CEP de origem. Vem desligado. Ligado, o CEP do local é obrigatório e a taxa entra no total e no sinal. Pedidos antigos guardam o valor da época.
+31. Repositório no GitHub sem arquivos `.env`, nem no histórico.

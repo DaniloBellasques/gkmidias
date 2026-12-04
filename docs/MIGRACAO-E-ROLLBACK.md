@@ -7,7 +7,7 @@
 | Projeto | `gkmidias` (`wzvfpcasoxovlzkhqrhw`) | `GK-MIDIAS-PROD` (`dqortshtztaikzrwrlel`) |
 | Região | EUA (us-east-1) | São Paulo (sa-east-1) |
 | Usado por | versões no ar hoje | esta entrega |
-| Estrutura | 35 tabelas, feitas fora deste repositório | migrações 0001 a 0014 deste repositório |
+| Estrutura | 35 tabelas, feitas fora deste repositório | migrações 0001 a 0015 deste repositório |
 | Situação | **intacto**, nada foi alterado | criado e validado em 02/12/2026 |
 
 ## Backup do banco antigo
@@ -61,4 +61,5 @@ Para recriar o banco novo do zero (por exemplo, numa conta nova): criar o projet
 | 0011_extensoes_supabase | compatibilidade com o esquema `extensions` do Supabase |
 | 0012_endurecimento | ajustes do verificador de segurança |
 | 0013_fotos_atuais_no_banco | fotos atuais do portfólio e da abertura cadastradas no banco, para o Studio editar |
+| 0015_pix_automatico_deslocamento | Pix automático do sinal (Mercado Pago, desligado por padrão), prazo de espera, deslocamento ligável (taxa fixa ou por km, CEP de origem), CEP do local no pedido, limpeza automática de reservas vencidas |
 | 0014_cms_midia_horario | Gerenciar Site, bucket privado, status das fotos, 2 fotos por pessoa, logo e redes sociais, preço só pelo responsável, jogo repetido e horário lotado, Realtime em pedidos |

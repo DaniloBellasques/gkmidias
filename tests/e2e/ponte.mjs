@@ -33,6 +33,8 @@ function who(req) {
     try {
       const p = JSON.parse(Buffer.from(parts[1], "base64url").toString());
       if (p.role === "authenticated" && p.sub) return { role: "authenticated", sub: p.sub, email: p.email ?? null, claims: p };
+      // chave de serviço das Edge Functions (só elas a têm; o navegador nunca)
+      if (p.role === "service_role") return { role: "service_role", sub: "", email: null, claims: p };
     } catch { /* token inválido: segue como visitante */ }
   }
   return { role: "anon", sub: "", email: null, claims: { role: "anon" } };
@@ -42,7 +44,7 @@ async function as(user, ip, fn) {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    await c.query(`set local role ${user.role === "authenticated" ? "authenticated" : "anon"}`);
+    await c.query(`set local role ${user.role === "authenticated" || user.role === "service_role" ? user.role : "anon"}`);
     await c.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true), set_config('request.headers', $3, true)",
       [user.sub, JSON.stringify(user.claims), JSON.stringify({ "x-forwarded-for": ip })]);
     const r = await fn(c);
@@ -352,6 +354,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/auth/v1/otp") return json(res, 200, {});
     if (url.pathname === "/auth/v1/logout") { res.writeHead(204, cors); return res.end(); }
+    // Edge Functions reais (Deno) do Pix e do webhook, quando o teste as sobe (FUNCOES=porta)
+    const fn = url.pathname.match(/^\/functions\/v1\/(payment-pix|payment-webhook)$/);
+    if (fn && process.env.FUNCOES) {
+      const port = { "payment-pix": Number(process.env.FUNCOES), "payment-webhook": Number(process.env.FUNCOES) + 1 }[fn[1]];
+      const headers = { ...req.headers, "x-forwarded-for": ip };
+      delete headers.host; delete headers["content-length"];
+      const r = await fetch(`http://localhost:${port}${url.pathname}${url.search}`, { method: req.method, headers, body: raw.length ? raw : undefined });
+      const out = Buffer.from(await r.arrayBuffer());
+      res.writeHead(r.status, { ...cors, "content-type": r.headers.get("content-type") ?? "application/json" });
+      return res.end(out);
+    }
     if (url.pathname.startsWith("/functions/v1/travel-quote")) return json(res, 200, { status: "pending", reason: "Deslocamento ainda não configurado" });
     if (url.pathname.startsWith("/functions/v1/site-rebuild")) {
       const r = await as(user, ip, (c) => c.query("select public.is_staff() as ok"));

@@ -401,14 +401,13 @@ declare
   attempt integer;
 begin
   select * into cfg from public.settings where id;
-  if not cfg.pix_auto then raise exception 'O Pix automático está desligado. A GK envia o Pix pelo WhatsApp.'; end if;
-
   perform public.expire_holds();
   select * into o from public.orders
   where code = upper(order_code) and access_token_hash = encode(digest(token, 'sha256'), 'hex')
   for update;
   if not found then raise exception 'Pedido não encontrado'; end if;
   select * into cu from public.customers where id = o.customer_id;
+  if not cfg.pix_auto then raise exception 'O Pix automático está desligado. A GK envia o Pix pelo WhatsApp.'; end if;
 
   if lower(public.order_period(o)) <= now() then raise exception 'O horário desse jogo já passou'; end if;
 

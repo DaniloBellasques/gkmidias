@@ -30,6 +30,14 @@ Revisão de 02/12/2026, feita no código e no projeto Supabase GK-MIDIAS-PROD (s
 - **Funções**: todas com `search_path` fixo (migrações 0011 e 0012). Funções criadas no futuro nascem sem permissão pública (0012).
 - **Preço**: sempre recalculado no servidor. O navegador manda só itens e quantidades.
 
+### Migração 0015 (03/12/2026)
+
+- Credenciais do Mercado Pago só nos segredos das Edge Functions; o site e o Studio nunca as veem (teste `pix` procura nos builds).
+- Pagamento só é confirmado pelo webhook: assinatura `x-signature` conferida (HMAC-SHA256), pagamento consultado na API do Mercado Pago, valor conferido no banco, aviso repetido ignorado. Não existe botão de "já paguei".
+- A função do Pix só gera cobrança para quem tem o link do pedido (código + token conferidos no banco). As funções internas (`prepare_deposit_pix`, `slot_available`, `hold_order_slot`) não são chamáveis pela API pública.
+- Uma cobrança pendente por pedido (índice único): dois cliques não geram dois Pix.
+- Só o responsável liga o Pix automático e altera o deslocamento.
+
 ### Migração 0014 (02/12/2026)
 
 - Foto pública só pode estar no bucket público (restrição no banco); visitante não vê rascunhos nem despublicadas (teste `seguranca`, banco bloco 20f).
