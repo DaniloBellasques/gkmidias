@@ -10,7 +10,7 @@ PORT="${PGPORT_TEST:-54329}"
 RUNAS=""
 if [ "$(id -u)" = "0" ]; then chown postgres "$DATA"; RUNAS="runuser -u postgres --"; fi
 
-$RUNAS "$PGBIN/initdb" -D "$DATA" -U postgres -A trust >/dev/null
+$RUNAS "$PGBIN/initdb" -D "$DATA" -U postgres -A trust -E UTF8 --locale=C >/dev/null
 $RUNAS "$PGBIN/pg_ctl" -D "$DATA" -o "-p $PORT -k /tmp -c timezone=UTC" -l "$DATA/log" start >/dev/null
 trap '$RUNAS "$PGBIN/pg_ctl" -D "$DATA" stop -m fast >/dev/null' EXIT
 

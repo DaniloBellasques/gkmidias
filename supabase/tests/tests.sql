@@ -419,7 +419,7 @@ begin
 end $$;
 reset role;
 
-update public.settings set pix_key = '+5511999999999', pix_receiver_name = 'GK MIDIAS', pix_city = 'SAO PAULO';
+update public.settings set pix_key_type = 'phone', pix_key = '+5511999999999', pix_receiver_name = 'GK MIDIAS', pix_city = 'SAO PAULO';
 set role anon;
 do $$
 declare r jsonb := public.get_order_payment_info((select code from t15), (select tok from t15));
@@ -787,179 +787,210 @@ do $$ begin
   raise notice 'ok 21b: taxa fixa exige CEP válido, entra no total e no sinal; mudança não altera pedidos antigos';
 end $$;
 
--- 21c. por km sem cotação: fica "a calcular" (a equipe confere) mesmo com Pix automático
+-- 21c. por km sem cotação: fica "a calcular" (a equipe confere) mesmo com Pix na hora; e-mail não é mais exigido
 update public.travel_settings set method = 'per_km';
 update public.settings set pix_auto = true, pix_hold_minutes = 30;
 set role anon;
 do $$
 declare r jsonb;
 begin
-  perform pg_temp.expect_error($q$select pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 62, '10:00', '11900002103', null, '01001000')$q$, 'e-mail');
-  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 62, '10:00', '11900002103', 'cliente@teste.com', '01001000');
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 62, '10:00', '11900002103', null, '01001000');
   assert r->'quote'->>'travelStatus' = 'pending' and r->>'status' = 'requested', 'deslocamento a calcular: passa pela equipe';
-  raise notice 'ok 21c: com Pix automático, e-mail obrigatório; deslocamento a calcular continua passando pela equipe';
+  raise notice 'ok 21c: deslocamento a calcular continua passando pela equipe; e-mail opcional';
 end $$;
 reset role;
 
--- 21d. Pix automático: horário segurado por 30 min, sem chave Pix na página, cobrança só pela função do servidor
+-- 21d. Pix na hora, direto na chave da GK: horário segurado, BR Code gerado no servidor com o valor do pedido
 update public.travel_settings set enabled = false;
 set role anon;
 do $$
-declare r jsonb; p jsonb;
+declare r jsonb; p jsonb; x jsonb;
 begin
   r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 63, '15:00', '11900002104');
   assert r->>'status' = 'awaiting_deposit' and (r->>'holdUntil')::timestamptz between now() + interval '29 minutes' and now() + interval '31 minutes', 'segurado por 30 min';
   insert into t21 values ('auto', r->>'code', r->>'token');
   p := public.get_order_payment_info(r->>'code', r->>'token');
-  assert (p->'due'->>'auto')::boolean and p->'due'->'pix' = 'null'::jsonb and (p->'due'->>'amount')::int = 15000, 'sinal automático, sem a chave da GK';
+  assert (p->'due'->>'auto')::boolean and (p->'due'->>'amount')::int = 15000, 'sinal devido: R$ 150';
+  x := public.prepare_pix_payment(r->>'code', r->>'token');
+  assert x->>'status' = 'pending' and (x->>'amount')::int = 15000 and x->>'receiverName' = 'GK MIDIAS', 'Pix aberto: ' || x::text;
+  assert x->>'pixCopyPaste' = public.pix_brcode('+5511999999999', 'GK MIDIAS', 'SAO PAULO', 15000, x->>'txid'), 'BR Code com a chave e o valor do pedido';
+  assert x->>'pixCopyPaste' like '%0014br.gov.bcb.pix0114+5511999999999%' and x->>'pixCopyPaste' like '%5406150.00%' and x->>'pixCopyPaste' not ilike '%mercadopago%', 'chave da GK, valor exato, sem intermediário';
+  assert x->>'txid' = replace(r->>'code', '-', '') || 'S1', 'identificador do pedido no Pix';
+  assert (public.prepare_pix_payment(r->>'code', r->>'token'))->>'paymentId' = x->>'paymentId', 'recarregar devolve o mesmo Pix';
+  perform pg_temp.expect_error(format('select public.prepare_pix_payment(%L, %L)', r->>'code', 'errado'), 'não encontrado');
+  perform pg_temp.expect_error(format('select public.proof_target(%L, %L, %L)', r->>'code', r->>'token', repeat('a', 64)), 'permission denied');
+  perform pg_temp.expect_error(format('select public.register_payment_proof(%L, %L, %L, %L, %L, 1)', r->>'code', r->>'token', 'x', repeat('a', 64), 'image/png'), 'permission denied');
   perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', r->>'code', r->>'token'), 'permission denied');
-  perform pg_temp.expect_error(format('select public.slot_available(tstzrange(now(), now() + interval %L))', '1 hour'), 'permission denied');
-  raise notice 'ok 21d: Pix automático segura o horário; visitante não chama as funções internas';
+  perform pg_temp.expect_error(format('select public.review_pix_payment(%L, true, %L, null)', x->>'paymentId', 'E1234567'), 'permission denied');
+  perform pg_temp.expect_error($q$update public.payments set status = 'confirmed'$q$, 'permission denied');
+  raise notice 'ok 21d: Pix direto gerado no servidor (chave, valor, identificador); visitante não chama as funções internas';
 end $$;
 reset role;
 
+-- 21e. comprovante: aguardando conferência, horário continua guardado, comprovante repetido recusado
 set role service_role;
 do $$
-declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); r jsonb; pid uuid;
+declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); g jsonb; r jsonb;
 begin
-  perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', c, 'errado'), 'não encontrado');
-  r := public.prepare_deposit_pix(c, t);
-  assert not (r->>'reuse')::boolean and (r->>'amount')::int = 15000 and r->>'email' = 'cliente@teste.com', 'cobrança reservada: ' || r::text;
-  assert (r->>'expiresAt')::timestamptz >= now() + interval '30 minutes', 'Pix vale no mínimo 30 min';
-  pid := (r->>'paymentId')::uuid;
-  -- segundo clique enquanto o Mercado Pago responde: não cria outra cobrança
-  r := public.prepare_deposit_pix(c, t);
-  assert (r->>'busy')::boolean, 'segundo clique espera';
-  perform pg_temp.expect_error(format($q$insert into public.payments (order_id, kind, amount_cents, provider) values (%L, 'deposit', 15000, 'mercadopago')$q$,
-    (select id from public.orders where code = c)), 'payments_one_pending');
-  -- a função grava o retorno do Mercado Pago
-  update public.payments set provider_payment_id = 'MP-21', pix_copy_paste = '000201teste', pix_qr_base64 = 'iVBOR' where id = pid;
-  r := public.prepare_deposit_pix(c, t);
-  assert (r->>'reuse')::boolean and r->>'pixCopyPaste' = '000201teste', 'reaproveita o Pix em aberto';
+  g := public.proof_target(c, t, repeat('1', 64));
+  perform pg_temp.expect_error(format('select public.register_payment_proof(%L, %L, %L, %L, %L, 1000)', c, t, 'outro/arquivo.jpg', repeat('1', 64), 'image/jpeg'), 'Arquivo inválido');
+  r := public.register_payment_proof(c, t, (g->>'orderId') || '/' || gen_random_uuid() || '.jpg', repeat('1', 64), 'image/jpeg', 1000);
+  assert r->>'status' = 'under_review', 'aguardando conferência';
+  perform pg_temp.expect_error(format('select public.register_payment_proof(%L, %L, %L, %L, %L, 1000)', c, t, (g->>'orderId') || '/' || gen_random_uuid() || '.jpg', repeat('2', 64), 'image/jpeg'), 'em conferência');
+  assert (select hold_expires_at > now() + interval '47 hours' from public.events where order_id = (g->>'orderId')::uuid), 'horário guardado durante a conferência';
+  assert exists (select 1 from public.notifications where order_id = (g->>'orderId')::uuid and template = 'payment_proof'), 'Studio avisado';
 end $$;
 reset role;
-
+update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'auto'));
+select public.expire_holds();
+do $$ begin
+  assert (select status from public.orders where code = (select code from t21 where k = 'auto')) = 'awaiting_deposit', 'comprovante em conferência não deixa o horário vencer';
+end $$;
 set role anon;
 do $$
-declare o jsonb := public.get_order_for_customer((select code from t21 where k = 'auto'), (select tok from t21 where k = 'auto'));
+declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); x jsonb; o jsonb; r jsonb;
 begin
-  assert o->'payments'->0->>'pixCopyPaste' = '000201teste' and o->>'status' = 'awaiting_deposit', 'cliente vê o Pix: ' || o::text;
-  -- clicar em "já paguei" não existe: só o webhook confirma
-  perform pg_temp.expect_error($q$select public.confirm_provider_payment('mercadopago','x','MP-21',15000,'{}')$q$, 'permission denied');
-  perform pg_temp.expect_error($q$update public.payments set status = 'confirmed'$q$, 'permission denied');
+  x := public.prepare_pix_payment(c, t);
+  assert x->>'status' = 'under_review' and x->>'pixCopyPaste' is null, 'página mostra "aguardando conferência"';
+  o := public.get_order_for_customer(c, t);
+  assert o->'payments'->-1->>'status' = 'under_review' and (o->'payments'->-1->>'proofSent')::boolean, 'cliente vê a conferência';
+  -- o mesmo comprovante em outro pedido
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 65, '15:00', '11900002106');
+  insert into t21 values ('outro', r->>'code', r->>'token');
+  perform public.prepare_pix_payment(r->>'code', r->>'token');
+end $$;
+reset role;
+set role service_role;
+do $$ begin
+  perform pg_temp.expect_error(format('select public.proof_target(%L, %L, %L)', (select code from t21 where k = 'outro'), (select tok from t21 where k = 'outro'), repeat('1', 64)), 'já foi enviado');
+  raise notice 'ok 21e: comprovante põe em conferência, segura o horário, avisa o Studio; o mesmo comprovante não serve para outro pedido';
 end $$;
 reset role;
 
--- 21e. webhook: valor errado não confirma; valor certo confirma; aviso repetido não paga duas vezes
+-- 21f. conferência: só o responsável; recusa com motivo; o mesmo Pix volta; confirmação exige o identificador da transação
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare pid uuid := (select p.id from public.payments p join public.orders o on o.id = p.order_id where o.code = (select code from t21 where k = 'auto') and p.status = 'under_review');
+begin
+  perform pg_temp.expect_error(format('select public.review_pix_payment(%L, true, %L, null)', pid, 'E00000000202612041200ABCDEF123456'), 'Só o responsável');
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare pid uuid := (select p.id from public.payments p join public.orders o on o.id = p.order_id where o.code = (select code from t21 where k = 'auto') and p.status = 'under_review');
+begin
+  perform pg_temp.expect_error(format('select public.review_pix_payment(%L, false, null, %L)', pid, 'não'), 'motivo');
+  assert public.review_pix_payment(pid, false, null, 'Não encontrei o Pix no extrato') = 'rejected', 'recusado';
+end $$;
+reset role;
+set role anon;
+do $$
+declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); o jsonb; x jsonb;
+begin
+  o := public.get_order_for_customer(c, t);
+  assert o->'payments'->-1->>'reviewNote' = 'Não encontrei o Pix no extrato', 'cliente vê o motivo';
+  x := public.prepare_pix_payment(c, t);
+  assert x->>'status' = 'pending' and x->>'txid' = replace(c, '-', '') || 'S1' and x->>'rejectedNote' is not null, 'o mesmo Pix volta a valer';
+end $$;
+reset role;
 set role service_role;
 do $$
-declare c text := (select code from t21 where k = 'auto');
+declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); g jsonb;
 begin
-  assert public.confirm_provider_payment('mercadopago', 'ev-21-0', 'MP-21', 100, '{}') = 'amount_mismatch', 'valor diferente';
-  assert (select status from public.orders where code = c) = 'awaiting_deposit', 'continua aguardando';
-  assert public.confirm_provider_payment('mercadopago', 'ev-21-1', 'MP-21', 15000, '{"status":"approved"}') = 'confirmed', 'confirma';
-  assert public.confirm_provider_payment('mercadopago', 'ev-21-1', 'MP-21', 15000, '{}') = 'duplicate', 'aviso repetido';
-  assert (select o.status = 'confirmed' and e.status = 'confirmed' and e.hold_expires_at is null
-          from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'pedido e agenda confirmados';
-  assert (select confirmed_at is not null and provider_status = 'approved' from public.payments where provider_payment_id = 'MP-21'), 'data e status do pagamento';
-  raise notice 'ok 21e: webhook confere valor, confirma uma vez e grava data e identificador';
+  g := public.proof_target(c, t, repeat('3', 64));
+  perform public.register_payment_proof(c, t, (g->>'orderId') || '/' || gen_random_uuid() || '.pdf', repeat('3', 64), 'application/pdf', 2000);
+end $$;
+reset role;
+-- a chave muda depois: o pagamento guarda a chave usada
+update public.settings set pix_key_type = 'email', pix_key = 'Financeiro@GKmidias.com.br';
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare c text := (select code from t21 where k = 'auto'); pid uuid := (select p.id from public.payments p join public.orders o on o.id = p.order_id where o.code = (select code from t21 where k = 'auto') and p.status = 'under_review');
+begin
+  perform pg_temp.expect_error(format('select public.review_pix_payment(%L, true, %L, null)', pid, 'abc'), 'identificador da transação');
+  assert public.review_pix_payment(pid, true, 'e0000000 0202612041200abcdef123456', 'Conferido no app do banco') = 'confirmed', 'confirmado';
+  assert (select o.status = 'confirmed' and e.status = 'confirmed' and p.status = 'confirmed' and p.provider_payment_id = 'E00000000202612041200ABCDEF123456'
+          and p.pix_key = '+5511999999999' and p.reviewed_by is not null and p.confirmed_at is not null
+          from public.orders o join public.events e on e.order_id = o.id join public.payments p on p.order_id = o.id where o.code = c and p.id = pid), 'pedido, agenda e pagamento confirmados, com retrato da chave';
+end $$;
+reset role;
+set role anon;
+do $$
+declare x jsonb := public.prepare_pix_payment((select code from t21 where k = 'auto'), (select tok from t21 where k = 'auto'));
+begin
+  assert x->>'kind' = 'balance' and (x->>'amount')::int = 35000 and x->>'pixCopyPaste' like '%financeiro@gkmidias.com.br%', 'saldo (70%) na chave nova: ' || x::text;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare pid uuid;
+begin
+  -- a mesma transferência não confirma outro pedido
+  pid := (select p.id from public.payments p join public.orders o on o.id = p.order_id where o.code = (select code from t21 where k = 'outro') and p.status = 'pending');
+  perform pg_temp.expect_error(format('select public.review_pix_payment(%L, true, %L, null)', pid, 'E00000000202612041200ABCDEF123456'), 'já confirmou');
+  raise notice 'ok 21f: só o responsável confere; recusa com motivo reabre o mesmo Pix; confirmação exige identificador único; chave antiga preservada';
 end $$;
 reset role;
 
--- 21f. prazo vencido: horário liberado, Pix vencido, cliente gera de novo; pagamento atrasado com horário ocupado avisa a equipe
+-- 21g. prazo vencido e pagamento depois do prazo
 set role anon;
 do $$
 declare r jsonb;
 begin
   r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 64, '15:00', '11900002105');
   insert into t21 values ('vence', r->>'code', r->>'token');
-end $$;
-reset role;
-set role service_role;
-do $$
-declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); r jsonb;
-begin
-  r := public.prepare_deposit_pix(c, t);
-  update public.payments set provider_payment_id = 'MP-21-V' where id = (r->>'paymentId')::uuid;
+  perform public.prepare_pix_payment(r->>'code', r->>'token');
 end $$;
 reset role;
 update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
-update public.payments set expires_at = now() - interval '1 minute' where provider_payment_id = 'MP-21-V';
+update public.payments set expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
 do $$
 declare c text := (select code from t21 where k = 'vence'); d date := (now() at time zone 'America/Sao_Paulo')::date + 64;
 begin
-  assert (select status from public.get_availability(d, d)) = 'available', 'reserva vencida não ocupa a agenda antes mesmo da limpeza';
+  assert (select status from public.get_availability(d, d)) = 'available', 'reserva vencida não ocupa a agenda';
   perform public.expire_holds();
-  assert (select status from public.orders where code = c) = 'requested', 'pedido volta a aguardar';
-  assert (select status from public.payments where provider_payment_id = 'MP-21-V') = 'expired', 'Pix vencido';
-  assert exists (select 1 from public.order_status_history h join public.orders o on o.id = h.order_id where o.code = c and h.note like 'Prazo do sinal venceu%'), 'histórico';
+  assert (select o.status::text || p.status::text from public.orders o join public.payments p on p.order_id = o.id where o.code = c) = 'requestedexpired', 'horário liberado e Pix vencido';
 end $$;
--- cliente gera outro Pix: o horário estava livre, segura de novo reaproveitando a linha da agenda
-set role service_role;
+set role anon;
 do $$
-declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); r jsonb;
+declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); x jsonb;
 begin
-  r := public.prepare_deposit_pix(c, t);
-  assert not (r->>'reuse')::boolean and (r->>'attempt')::int = 2, 'segunda tentativa: ' || r::text;
-  assert (select o.status = 'awaiting_deposit' and e.status = 'hold' from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'segurado de novo';
-  update public.payments set provider_payment_id = 'MP-21-V2' where id = (r->>'paymentId')::uuid;
+  x := public.prepare_pix_payment(c, t);
+  assert x->>'txid' like '%S2', 'novo Pix (segunda tentativa)';
 end $$;
 reset role;
--- vence de novo, dois jogos confirmados ocupam o horário, e o primeiro Pix (vencido) é pago mesmo assim
+do $$ begin
+  assert (select status from public.orders where code = (select code from t21 where k = 'vence')) = 'awaiting_deposit', 'novo Pix segura de novo';
+end $$;
+-- vence de novo e dois jogos confirmados ocupam o horário; o cliente pagou o Pix vencido e manda o comprovante
 update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
+update public.payments set expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
 select public.expire_holds();
 insert into public.events (title, status, period)
 select 'Ocupado 21', 'confirmed'::public.event_status, public.order_period(o) from public.orders o where code = (select code from t21 where k = 'vence')
-union all select 'Ocupado 21b', 'confirmed', public.order_period(o) from public.orders o where code = (select code from t21 where k = 'vence');
+union all select 'Ocupado 21b', 'confirmed'::public.event_status, public.order_period(o) from public.orders o where code = (select code from t21 where k = 'vence');
 set role service_role;
 do $$
-declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence');
+declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); g jsonb;
 begin
-  perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', c, t), 'horário foi ocupado');
-  assert public.confirm_provider_payment('mercadopago', 'ev-21-v', 'MP-21-V', 15000, '{"status":"approved"}') = 'late_conflict', 'pago depois, horário ocupado';
+  g := public.proof_target(c, t, repeat('4', 64));
+  perform public.register_payment_proof(c, t, (g->>'orderId') || '/' || gen_random_uuid() || '.png', repeat('4', 64), 'image/png', 3000);
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare c text := (select code from t21 where k = 'vence'); pid uuid := (select p.id from public.payments p join public.orders o on o.id = p.order_id where o.code = (select code from t21 where k = 'vence') and p.status = 'under_review');
+begin
+  assert public.review_pix_payment(pid, true, 'E99999999202612041200ABCDEF999999', null) = 'late_conflict', 'pago depois do prazo com horário ocupado';
   assert (select status from public.orders where code = c) = 'requested', 'não confirma por cima de outro jogo';
-  assert exists (select 1 from public.notifications n join public.orders o on o.id = n.order_id where o.code = c and n.template = 'payment_needs_action'), 'equipe avisada para devolver';
-  raise notice 'ok 21f: prazo vencido libera o horário; novo Pix segura de novo; pagamento atrasado com horário ocupado avisa a equipe';
+  assert exists (select 1 from public.notifications n join public.orders o on o.id = n.order_id where o.code = c and n.template = 'payment_needs_action'), 'equipe avisada para combinar ou devolver';
+  raise notice 'ok 21g: prazo vencido libera o horário; novo Pix segura de novo; pagamento depois do prazo com horário ocupado avisa a equipe';
 end $$;
 reset role;
-
--- 21g. pagamento atrasado com o horário livre confirma; equipe aprova de novo um pedido que venceu
 delete from public.events where title in ('Ocupado 21', 'Ocupado 21b');
-set role service_role;
-do $$
-declare c text := (select code from t21 where k = 'vence');
-begin
-  assert public.confirm_provider_payment('mercadopago', 'ev-21-v2', 'MP-21-V2', 15000, '{"status":"approved"}') = 'confirmed', 'pago depois, horário livre';
-  assert (select o.status = 'confirmed' and e.status = 'confirmed' from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'confirmado';
-end $$;
-reset role;
-update public.settings set pix_auto = false;
-do $$
-declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
-begin
-  update public.events set status = 'cancelled' where order_id = o; -- não tem; garante o caminho
-  update public.orders set travel_status = 'ok' where id = o;
-end $$;
-set role authenticated;
-set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
-do $$
-declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
-begin
-  perform public.approve_order_date(o, array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
-end $$;
-reset role;
-update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'fixa'));
-select public.expire_holds();
-set role authenticated;
-set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
-do $$
-declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
-begin
-  perform public.approve_order_date(o, array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
-  assert (select status from public.orders where id = o) = 'awaiting_deposit', 'aprovado de novo';
-  raise notice 'ok 21g: pagamento atrasado com horário livre confirma; aprovar de novo depois do prazo funciona';
-end $$;
-reset role;
 
 -- 21h. só o responsável liga o Pix automático e mexe no deslocamento
 set role authenticated;
@@ -981,3 +1012,35 @@ exception when check_violation then
   raise notice 'ok 21h: só o responsável liga o Pix automático e o deslocamento; prazo mínimo de 30 min';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- 22. BR Code do Pix e chave Pix (migração 0018)
+do $$
+begin
+  -- os mesmos códigos que packages/core/src/pix.ts gera (inclui o exemplo do manual do BR Code)
+  assert public.pix_brcode('123e4567-e12b-12d1-a456-426655440000', 'Fulano de Tal', 'BRASILIA', null, null)
+    = '00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913FULANO DE TAL6008BRASILIA62070503***6304F012', 'exemplo do Banco Central';
+  assert public.pix_crc16('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***6304') = '1D3D', 'CRC do manual';
+  assert public.pix_brcode('+5511999999999', 'GK Mídias', 'São Paulo', 13500, 'GKAB12CDS1')
+    = '00020126360014br.gov.bcb.pix0114+55119999999995204000053039865406135.005802BR5909GK MIDIAS6009SAO PAULO62140510GKAB12CDS163043F78', 'sinal de R$ 135 (R$ 450 com deslocamento)';
+  assert public.pix_brcode('contato@gkmidias.com.br', 'Kaique Gonçalves da Silva Júnior', 'São Bernardo do Campo', 16500, 'GK8SXD66S2')
+    = '00020126450014br.gov.bcb.pix0123contato@gkmidias.com.br5204000053039865406165.005802BR5925KAIQUE GONCALVES DA SILVA6015SAO BERNARDO DO62140510GK8SXD66S26304BA95', 'nome e cidade cortados no limite do padrão';
+  -- chaves aceitas e normalizadas no formato do DICT
+  assert public.pix_key_normalize('cpf', '529.982.247-25') = '52998224725', 'CPF';
+  assert public.pix_key_normalize('cnpj', '11.222.333/0001-81') = '11222333000181', 'CNPJ';
+  assert public.pix_key_normalize('phone', '(11) 99999-9999') = '+5511999999999' and public.pix_key_normalize('phone', '+55 11 99999-9999') = '+5511999999999', 'celular';
+  assert public.pix_key_normalize('email', ' Contato@GKmidias.com.br ') = 'contato@gkmidias.com.br', 'e-mail';
+  assert public.pix_key_normalize('evp', '123E4567-E12B-12D1-A456-426655440000') = '123e4567-e12b-12d1-a456-426655440000', 'aleatória';
+  perform pg_temp.expect_error($q$select public.pix_key_normalize('cpf', '111.111.111-11')$q$, 'CPF inválido');
+  perform pg_temp.expect_error($q$select public.pix_key_normalize('cnpj', '11.222.333/0001-82')$q$, 'CNPJ inválido');
+  perform pg_temp.expect_error($q$select public.pix_key_normalize('phone', '9999-9999')$q$, 'Celular inválido');
+  perform pg_temp.expect_error($q$select public.pix_key_normalize('email', 'sem-arroba')$q$, 'E-mail inválido');
+  perform pg_temp.expect_error($q$select public.pix_key_normalize('evp', 'abc')$q$, 'aleatória inválida');
+  perform pg_temp.expect_error($q$select public.pix_key_normalize(null, 'x@y.com')$q$, 'tipo da chave');
+  -- configurações: a chave é salva normalizada; Pix na hora exige chave, nome e cidade
+  update public.settings set pix_key_type = 'cpf', pix_key = '529.982.247-25';
+  assert (select pix_key from public.settings) = '52998224725', 'chave salva normalizada';
+  perform pg_temp.expect_error($q$update public.settings set pix_key_type = 'cpf', pix_key = '123'$q$, 'CPF inválido');
+  perform pg_temp.expect_error($q$update public.settings set pix_auto = true, pix_key = null$q$, 'cadastre a chave Pix');
+  assert exists (select 1 from public.audit_log where table_name = 'settings' and new_data ->> 'pix_key' = '52998224725'), 'troca da chave registrada no histórico';
+  raise notice 'ok 22: BR Code idêntico ao do site e ao exemplo do Banco Central; chaves CPF, CNPJ, celular, e-mail e aleatória validadas; histórico da chave';
+end $$;

@@ -9,7 +9,7 @@ DATA=/tmp/gk-e2e-db
 pkill -f "gk-e2e-db" 2>/dev/null || true
 for i in $(seq 1 20); do [ -S /tmp/.s.PGSQL.54330 ] || break; sleep 0.5; done
 rm -rf $DATA /tmp/gk-storage; mkdir -p $DATA; chown postgres $DATA
-runuser -u postgres -- $PGBIN/initdb -D $DATA -U postgres -A trust >/dev/null
+runuser -u postgres -- $PGBIN/initdb -D $DATA -U postgres -A trust -E UTF8 --locale=C >/dev/null
 runuser -u postgres -- $PGBIN/pg_ctl -D $DATA -o "-p 54330 -k /tmp -c timezone=UTC" -l $DATA/log -w start >/dev/null
 P="psql -h /tmp -p 54330 -U postgres -v ON_ERROR_STOP=1 -q"
 $P -c "create database gk"
@@ -20,6 +20,6 @@ insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000001
 insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000002', 'ana@gk.teste'), ('aaaaaaaa-0000-4000-8000-000000000009', 'visitante@teste.com');
 insert into public.staff (id, user_id, name, role, active) values ('bbbbbbbb-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'Kaique', 'owner', true),
   ('bbbbbbbb-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000002', 'Ana Clara', 'operator', true);
-update public.settings set pix_key = '+5511932191997', pix_receiver_name = 'GK MIDIAS', pix_city = 'SAO PAULO';
+update public.settings set pix_key_type = 'phone', pix_key = '+5511932191997', pix_receiver_name = 'GK MIDIAS', pix_city = 'SAO PAULO';
 SQL
 echo "banco pronto"
