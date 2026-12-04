@@ -354,10 +354,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/auth/v1/otp") return json(res, 200, {});
     if (url.pathname === "/auth/v1/logout") { res.writeHead(204, cors); return res.end(); }
-    // Edge Functions reais (Deno) do Pix e do webhook, quando o teste as sobe (FUNCOES=porta)
-    const fn = url.pathname.match(/^\/functions\/v1\/(payment-pix|payment-webhook)$/);
+    // Edge Functions reais (Deno): comprovante do Pix e a função antiga do Mercado Pago (desativada), quando o teste as sobe
+    const fn = url.pathname.match(/^\/functions\/v1\/(payment-proof|payment-pix)$/);
     if (fn && process.env.FUNCOES) {
-      const port = { "payment-pix": Number(process.env.FUNCOES), "payment-webhook": Number(process.env.FUNCOES) + 1 }[fn[1]];
+      const port = { "payment-proof": Number(process.env.FUNCOES), "payment-pix": Number(process.env.FUNCOES) + 1 }[fn[1]];
       const headers = { ...req.headers, "x-forwarded-for": ip };
       delete headers.host; delete headers["content-length"];
       const r = await fetch(`http://localhost:${port}${url.pathname}${url.search}`, { method: req.method, headers, body: raw.length ? raw : undefined });

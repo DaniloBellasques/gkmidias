@@ -43,7 +43,7 @@ export interface PublicSettings {
   youtubeUrl?: string | null;
   facebookUrl?: string | null;
   defaultEventMinutes?: number;
-  /** Pix do sinal gerado na hora (Mercado Pago) e confirmado sozinho. */
+  /** Pix na hora: o horário fica guardado e o Pix do sinal (direto na chave da GK) aparece logo após o pedido. */
   pixAuto?: boolean;
   pixHoldMinutes?: number;
   /** Cobrança de deslocamento ligada no Studio, e como é calculada. */
@@ -240,18 +240,44 @@ export async function submitBooking(payload: unknown): Promise<Result<BookingRes
   return error ? fail(error.message) : { ok: true, data: data as BookingResult };
 }
 
-/** Gera (ou reaproveita) o Pix do sinal no Mercado Pago. Quem confirma o pagamento é o webhook, nunca o navegador. */
-export interface DepositPix { amount: number; expiresAt: string; pixCopyPaste: string; pixQrBase64: string | null }
-export async function createDepositPix(code: string, token: string): Promise<Result<DepositPix | { busy: true }>> {
+/**
+ * Pix direto na chave da GK para o que falta pagar (sinal ou saldo). O código copia e cola é montado no servidor,
+ * com o valor gravado no pedido: o navegador não escolhe valor nem chave.
+ */
+export interface PixPayment {
+  paymentId: string;
+  kind: "deposit" | "balance";
+  status: "pending" | "under_review";
+  amount: number;
+  pixCopyPaste?: string | null;
+  receiverName: string | null;
+  txid: string | null;
+  expiresAt: string | null;
+  proofSent: boolean;
+  rejectedNote?: string | null;
+}
+export async function preparePix(code: string, token: string): Promise<Result<PixPayment>> {
   const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
-  const { data, error } = await supabase.functions.invoke("payment-pix", { body: { code, token } });
+  const { data, error } = await supabase.rpc("prepare_pix_payment", { order_code: code, token });
+  return error ? fail(error.message) : { ok: true, data: data as PixPayment };
+}
+
+/** Envia o comprovante (foto ou PDF). O pagamento fica "aguardando conferência" até a GK confirmar. */
+export async function sendPaymentProof(code: string, token: string, file: File): Promise<Result<{ status: string }>> {
+  const supabase = await db();
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const form = new FormData();
+  form.append("code", code);
+  form.append("token", token);
+  form.append("file", file);
+  const { data, error } = await supabase.functions.invoke("payment-proof", { body: form });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     const body = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
-    return fail((body as { error?: string } | null)?.error ?? "Não foi possível gerar o Pix agora. Tente de novo em instantes.");
+    return fail((body as { error?: string } | null)?.error ?? "Não foi possível enviar o comprovante agora. Tente de novo.");
   }
-  return { ok: true, data: data as DepositPix | { busy: true } };
+  return { ok: true, data: data as { status: string } };
 }
 
 export async function getOrder(code: string, token: string): Promise<Result<Record<string, unknown>>> {
@@ -269,7 +295,7 @@ export interface PaymentInfo {
     kind: "deposit" | "balance";
     amount: number;
     deadline: string | null;
-    /** sinal pelo Pix automático (Mercado Pago) */
+    /** Pix na hora ligado no Studio */
     auto?: boolean;
     pix: null | { key: string; name: string; city: string; txid: string };
   };

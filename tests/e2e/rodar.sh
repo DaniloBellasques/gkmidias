@@ -15,15 +15,14 @@ echo "== construindo site e Studio para a ponte de teste"
 (cd "$ROOT/apps/admin" && npx vite build --outDir /tmp/admin-e2e --emptyOutDir >/tmp/e2e-admin.log 2>&1) || { echo "falha no build do Studio"; exit 1; }
 pkill -f "vite preview" 2>/dev/null; sleep 0.5
 
-# Edge Functions do Pix (Deno, código real) + dublê do Mercado Pago. Chave de serviço só de teste (a ponte não confere assinatura).
+# Edge Functions de verdade (Deno): payment-proof (comprovante do Pix direto) e payment-pix (desativada, responde 410).
+# Chave de serviço só de teste (a ponte não confere assinatura).
 DENO="${DENO:-$(command -v deno || echo "$E2E/node_modules/.bin/deno")}"
 SERVICE_JWT="$(node -e 'const b=(o)=>Buffer.from(JSON.stringify(o)).toString("base64url");console.log(b({alg:"HS256",typ:"JWT"})+"."+b({role:"service_role"})+".teste")')"
-pkill -f mp-teste.mjs 2>/dev/null; pkill -f "funcao.ts" 2>/dev/null; sleep 0.3
-(nohup node "$E2E/mp-teste.mjs" >/tmp/e2e-mp.log 2>&1 &)
-for pair in "payment-pix 54401" "payment-webhook 54402"; do
+pkill -f "funcao.ts" 2>/dev/null; sleep 0.3
+for pair in "payment-proof 54401" "payment-pix 54402"; do
   read -r FN FP <<< "$pair"
   (SUPABASE_URL=http://localhost:54400 SUPABASE_SERVICE_ROLE_KEY="$SERVICE_JWT" SUPABASE_ANON_KEY=teste \
-   MERCADOPAGO_ACCESS_TOKEN=TEST-0000-gk MERCADOPAGO_WEBHOOK_SECRET=segredo-de-teste MERCADOPAGO_API_URL=http://localhost:54403 \
    nohup "$DENO" run -A --no-config "$E2E/funcao.ts" "$FN" "$FP" >"/tmp/e2e-fn-$FN.log" 2>&1 &)
 done
 export FUNCOES=54401

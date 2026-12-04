@@ -61,7 +61,7 @@ const emptyGame: Game = { sport: "", startTime: "", category: "", team: "", oppo
 export function Agendar() {
   const settings = useSettings();
   const navigate = useNavigate();
-  // configurações do Studio: deslocamento (ligado/desligado, taxa fixa ou por km) e Pix automático do sinal
+  // configurações do Studio: deslocamento (ligado/desligado, taxa fixa ou por km) e Pix na hora
   const travelOn = !!settings?.travelEnabled;
   const perKm = travelOn && settings?.travelMethod === "per_km";
   const pixAuto = !!settings?.pixAuto;
@@ -194,7 +194,6 @@ export function Agendar() {
       const d = contact.whatsapp.replace(/\D/g, "");
       if (d.length < 10 || d.length > 11) e.whatsapp = "Informe o WhatsApp com DDD";
       if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "E-mail inválido";
-      else if (pixAuto && !contact.email.trim()) e.email = "Informe o e-mail: ele identifica o pagamento do Pix";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -227,7 +226,7 @@ export function Agendar() {
       roster: roster.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), jersey: r.jersey.trim() })),
     });
     setSending(false);
-    // com Pix automático o horário já está segurado: vai direto para a página do pedido, onde o Pix aparece
+    // com Pix na hora o horário já está segurado: vai direto para a página do pedido, onde o Pix aparece
     if (r.ok && r.data.status === "awaiting_deposit") navigate(`/pedido/${r.data.code}?t=${r.data.token}`);
     else if (r.ok) setDone({ code: r.data.code, token: r.data.token });
     else setSubmitError(r.error);
@@ -488,7 +487,7 @@ export function Agendar() {
               <Field label="WhatsApp com DDD" error={errors.whatsapp}>
                 <input className="input" inputMode="tel" value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value })} aria-invalid={!!errors.whatsapp} autoComplete="tel" placeholder="(11) 90000-0000" />
               </Field>
-              <Field label={pixAuto ? "E-mail" : "E-mail (opcional)"} error={errors.email} hint={pixAuto ? "Identifica o pagamento do Pix" : undefined}>
+              <Field label="E-mail (opcional)" error={errors.email}>
                 <input className="input" type="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} aria-invalid={!!errors.email} autoComplete="email" />
               </Field>
               <Field label="Observações (opcional)">
@@ -626,7 +625,7 @@ function QuotePanel({ quote, error, travel, pixAuto, holdMinutes, visible, when 
           <p className="quote-secure">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 1 1 12 0v3M5 11h14v10H5z" /></svg>
             {pixAuto
-              ? `O sinal é pago por Pix logo depois do envio. O horário fica guardado por ${holdMinutes} minutos e é confirmado quando o pagamento cair.`
+              ? `O sinal é pago por Pix logo depois do envio, direto na conta da GK. O horário fica guardado por ${holdMinutes} minutos; depois de pagar, envie o comprovante e a GK confirma.`
               : "O sinal só é cobrado depois que a GK confirma a data, por Pix."}
           </p>
         </>

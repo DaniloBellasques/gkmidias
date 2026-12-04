@@ -18,19 +18,23 @@ export function Orders() {
   const [q, setQ] = useState("");
 
   const [fresh, setFresh] = useState(false);
+  // comprovantes de Pix aguardando a conferência do responsável (aviso interno)
+  const [review, setReview] = useState<{ order_id: string }[]>([]);
   useEffect(() => {
     const load = () => supabase!
       .from("orders")
       .select("id, code, status, event_date, start_time, team, opponent, total_cents, created_at, customer:customers(name)")
       .order("event_date", { ascending: true })
-      .then(({ data, error }) => (error ? setError(friendly(error.message)) : setRows((data ?? []) as unknown as Row[])));
+      .then(({ data, error }) => (error ? setError(friendly(error.message)) : setRows((data ?? []) as unknown as Row[])))
+      .then(() => supabase!.from("payments").select("order_id").eq("status", "under_review"))
+      .then((r) => r && !r.error && setReview((r.data ?? []) as { order_id: string }[]));
     void load();
     // pedido feito no site aparece aqui na hora (Supabase Realtime, respeitando as regras de acesso);
     // sem Realtime, a lista também se atualiza ao voltar para a aba
     const ch = supabase!.channel("pedidos").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (p) => {
       if (p.eventType === "INSERT") setFresh(true);
       void load();
-    }).subscribe();
+    }).on("postgres_changes", { event: "*", schema: "public", table: "payments" }, () => void load()).subscribe();
     const onFocus = () => document.visibilityState === "visible" && void load();
     document.addEventListener("visibilitychange", onFocus);
     return () => { void supabase!.removeChannel(ch); document.removeEventListener("visibilitychange", onFocus); };
@@ -52,6 +56,7 @@ export function Orders() {
       <div className="page-head">
         <h1>Pedidos</h1>
         {waiting > 0 && <span className="status is-pub">{waiting} para aprovar</span>}
+        {review.length > 0 && <span className="status is-new" role="status">{review.length === 1 ? "1 comprovante para conferir" : `${review.length} comprovantes para conferir`}</span>}
         {fresh && <span className="status is-new" role="status">Pedido novo chegou</span>}
       </div>
       <div className="filters">

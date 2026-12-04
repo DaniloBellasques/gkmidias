@@ -1,8 +1,8 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { formatBRL, ORDER_STATUS_LABEL, pixPayload, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, waLink, type OrderStatus, type ProductionStage } from "@gk/core";
-import { createDepositPix, getOrder, getPaymentInfo, type PaymentInfo } from "../lib/api";
+import { formatBRL, ORDER_STATUS_LABEL, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, waLink, type OrderStatus, type ProductionStage } from "@gk/core";
+import { getOrder, getPaymentInfo, preparePix, sendPaymentProof, type PaymentInfo, type PixPayment } from "../lib/api";
 import { useSettings } from "../components/Layout";
 import "./Agendar.css";
 import "./Pedido.css";
@@ -10,10 +10,13 @@ import "./Pedido.css";
 interface Payment {
   kind: "deposit" | "balance" | "other";
   amount: number;
+  /** pending = aguardando pagamento; under_review = aguardando conferência; confirmed; rejected; expired */
   status: string;
+  provider: string;
   pixCopyPaste: string | null;
-  pixQrBase64: string | null;
-  checkoutUrl: string | null;
+  receiverName: string | null;
+  proofSent: boolean;
+  reviewNote: string | null;
   expiresAt: string | null;
   confirmedAt: string | null;
 }
@@ -37,6 +40,7 @@ interface Order {
   travelStatus: string;
   travelRule: string | null;
   pixAuto: boolean;
+  pixReady: boolean;
   holdUntil: string | null;
   received: number;
   stage: ProductionStage | null;
@@ -52,7 +56,6 @@ export function Pedido() {
   const token = sp.get("t") ?? "";
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [pay, setPay] = useState<PaymentInfo | null>(null);
   const settings = useSettings();
 
@@ -63,9 +66,9 @@ export function Pedido() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [code, token]);
 
-  // atualiza sozinho enquanto há pagamento pendente (o webhook confirma em segundos)
+  // atualiza sozinho enquanto há Pix aberto ou comprovante em conferência (a GK confirma pelo Studio)
   useEffect(() => {
-    if (!order || (order.status !== "awaiting_deposit" && !order.payments.some((p) => p.status === "pending"))) return;
+    if (!order || (order.status !== "awaiting_deposit" && !order.payments.some((p) => p.status === "pending" || p.status === "under_review"))) return;
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,11 +77,11 @@ export function Pedido() {
   if (error) return <div className="book wrap"><h1>Pedido não encontrado</h1><p className="lead">Confira o link recebido. Se o problema continuar, fale com a GK pelo WhatsApp.</p></div>;
   if (!order) return <div className="book wrap" aria-busy="true" />;
 
-  const pending = order.payments.find((p) => p.status === "pending");
-  // Pix automático do sinal (Mercado Pago): gerado na hora, confirmado só pelo aviso do Mercado Pago
-  const autoDeposit = order.status === "awaiting_deposit" && !!pay?.due?.auto;
+  // Pix direto na chave da GK: o cliente paga, envia o comprovante e a GK confirma no Studio
   const lastDeposit = [...order.payments].reverse().find((p) => p.kind === "deposit");
-  const canRetry = order.status === "requested" && order.pixAuto && order.travelStatus === "ok" && lastDeposit?.status === "expired";
+  const canRetry = order.status === "requested" && order.pixAuto && order.pixReady && order.travelStatus === "ok"
+    && (lastDeposit?.status === "expired" || lastDeposit?.status === "rejected");
+  const payVersion = order.payments.map((p) => p.status).join(",");
   const outstanding = Math.max(0, order.total - order.received);
   const stageIdx = order.stage ? PRODUCTION_STAGES.indexOf(order.stage) : -1;
 
@@ -94,30 +97,11 @@ export function Pedido() {
 
       <div className="book-body">
         <div className="stack">
-          {autoDeposit && pay?.due && (
-            <AutoPix code={order.code} token={token} amount={pay.due.amount} pending={pending?.kind === "deposit" ? pending : undefined} onChange={load} />
-          )}
+          {pay?.due && (order.pixReady
+            ? <DirectPix key={`${pay.due.kind}-${pay.due.amount}`} code={order.code} token={token} due={pay.due} version={payVersion} whatsapp={settings?.whatsapp ?? null} onChange={load} />
+            : <section className="pay"><h2>Pague o {pay.due.kind === "deposit" ? "sinal" : "saldo"} por Pix: {formatBRL(pay.due.amount)}</h2><p className="notice">A GK envia os dados do Pix pelo WhatsApp.</p></section>)}
 
           {canRetry && <RetryPix code={order.code} token={token} onChange={load} />}
-
-          {pending && !autoDeposit && (
-            <section className="pay" aria-labelledby="pay-title">
-              <h2 id="pay-title">Pague o {pending.kind === "deposit" ? "sinal" : "saldo"}: {formatBRL(pending.amount)}</h2>
-              {pending.pixCopyPaste ? <PixQR payload={pending.pixCopyPaste} label={`QR Code Pix de ${formatBRL(pending.amount)}`} />
-                : pending.pixQrBase64 && <img className="pay-qr" src={`data:image/png;base64,${pending.pixQrBase64}`} alt="QR Code Pix" width="220" height="220" />}
-              {pending.pixCopyPaste && (
-                <div className="pay-copy">
-                  <input className="input" readOnly value={pending.pixCopyPaste} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
-                  <button className="btn btn-primary" onClick={() => void navigator.clipboard.writeText(pending.pixCopyPaste!).then(() => setCopied(true))}>
-                    {copied ? "Código copiado" : "Copiar código Pix"}
-                  </button>
-                </div>
-              )}
-              {pending.expiresAt && <p className="hint">Válido até {new Date(pending.expiresAt).toLocaleString("pt-BR")}. A confirmação aparece aqui automaticamente.</p>}
-            </section>
-          )}
-
-          {!pending && !autoDeposit && pay?.due && <PixBox code={order.code} due={pay.due} whatsapp={settings?.whatsapp ?? null} />}
 
           {order.status === "requested" && !canRetry && (
             <p className="notice">
@@ -186,9 +170,6 @@ export function Pedido() {
   );
 }
 
-const fmtTime = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
-
 /** Contagem regressiva até o Pix vencer (atualiza a cada segundo). */
 function useRemaining(until: string | null): number {
   const [now, setNow] = useState(() => Date.now());
@@ -204,68 +185,113 @@ const mmss = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+const fmtDateTime = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+
 /**
- * Pix do sinal pelo Mercado Pago. Gera ao abrir a página (ou reaproveita o que já existe) e mostra o prazo.
- * Não há botão de "já paguei": a página muda para "Confirmado" quando o Mercado Pago avisa o pagamento.
+ * Pix direto na chave da GK (o dinheiro cai na conta dona da chave, sem intermediário). O código vem do servidor,
+ * com o valor gravado no pedido. Depois de pagar, o cliente envia o comprovante e a GK confirma no Studio:
+ * o comprovante sozinho não confirma nada.
  */
-function AutoPix({ code, token, amount, pending, onChange }: { code: string; token: string; amount: number; pending?: Payment; onChange: () => void }) {
-  const [pix, setPix] = useState<{ copy: string; expiresAt: string } | null>(
-    pending?.pixCopyPaste && pending.expiresAt ? { copy: pending.pixCopyPaste, expiresAt: pending.expiresAt } : null,
-  );
+function DirectPix({ code, token, due, version, whatsapp, onChange }: { code: string; token: string; due: NonNullable<PaymentInfo["due"]>; version: string; whatsapp: string | null; onChange: () => void }) {
+  const [pix, setPix] = useState<PixPayment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const left = useRemaining(pix?.expiresAt ?? null);
+  const [proofOpen, setProofOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const label = due.kind === "deposit" ? "sinal" : "saldo";
 
-  async function generate(tries = 0) {
+  async function fetchPix() {
     setBusy(true);
-    setError(null);
-    const r = await createDepositPix(code, token);
-    if (!r.ok) { setBusy(false); return setError(r.error); }
-    if ("busy" in r.data) {
-      if (tries < 5) return void setTimeout(() => void generate(tries + 1), 2500);
-      setBusy(false);
-      return setError("O Pix está demorando para sair. Tente de novo em instantes.");
-    }
-    setPix({ copy: r.data.pixCopyPaste, expiresAt: r.data.expiresAt });
+    const r = await preparePix(code, token);
     setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setError(null);
+    setPix(r.data);
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void fetchPix(); }, [version]);
+
+  const left = useRemaining(pix?.status === "pending" && due.kind === "deposit" ? pix.expiresAt : null);
+  const expired = pix?.status === "pending" && due.kind === "deposit" && !!pix.expiresAt && left === 0;
+  const proofMsg = `Olá! Paguei o ${label} do pedido ${code} (${formatBRL(due.amount)}).`;
+
+  async function send() {
+    if (!file) return setSendError("Escolha a foto ou o PDF do comprovante.");
+    if (file.size > 5 * 1024 * 1024) return setSendError("O comprovante precisa ter até 5 MB.");
+    setBusy(true);
+    setSendError(null);
+    const r = await sendPaymentProof(code, token, file);
+    setBusy(false);
+    if (!r.ok) return setSendError(r.error);
+    setProofOpen(false);
+    setFile(null);
     onChange();
+    void fetchPix();
   }
 
-  useEffect(() => {
-    if (!pix) void generate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  if (pix?.status === "under_review") {
+    return (
+      <section className="pay" aria-labelledby="pix-title">
+        <h2 id="pix-title">Comprovante do {label} enviado: {formatBRL(pix.amount)}</h2>
+        <p className="pay-state">Aguardando conferência</p>
+        <p className="hint">A GK confere o pagamento no aplicativo do banco e confirma aqui. Seu horário continua guardado enquanto isso.</p>
+      </section>
+    );
+  }
 
-  const expired = !!pix && left === 0;
   return (
     <section className="pay" aria-labelledby="pix-title" aria-busy={busy}>
-      <h2 id="pix-title">Pague o sinal por Pix: {formatBRL(amount)}</h2>
-      {pix && !expired && (
-        <p className="pay-when">
-          Seu horário fica guardado até <time dateTime={pix.expiresAt}>{fmtTime(pix.expiresAt)}</time>
-          <span className="score pay-left" aria-label={`faltam ${mmss(left)}`}>{mmss(left)}</span>
+      <h2 id="pix-title">Pague o {label} por Pix: {formatBRL(due.amount)}</h2>
+      {due.kind === "deposit" ? (
+        <p className="hint">
+          O sinal de 30% garante a sua data
+          {pix?.expiresAt && !expired ? <>. Pague até <time dateTime={pix.expiresAt}>{fmtDateTime(pix.expiresAt)}</time> <span className="score pay-left" aria-label={`faltam ${mmss(left)}`}>{mmss(left)}</span></> : ""}.
+          {" "}O restante é pago no dia do jogo.
         </p>
+      ) : (
+        <p className="hint">O saldo é pago no dia do jogo, pelo mesmo Pix.</p>
       )}
+      {pix?.rejectedNote && <p className="notice" role="alert">O comprovante anterior não foi aceito: {pix.rejectedNote}. Pague pelo Pix abaixo ou envie o comprovante certo.</p>}
       {busy && !pix && <p className="hint">Gerando o Pix…</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {pix && !expired && (
+      {expired && <p className="notice">O prazo deste Pix acabou e o horário pode ter sido liberado. Se você já pagou, envie o comprovante; se não, gere outro Pix.</p>}
+      {pix?.pixCopyPaste && !expired && (
         <>
-          <PixQR payload={pix.copy} label={`QR Code Pix de ${formatBRL(amount)} para a GK Mídias`} />
+          <PixQR payload={pix.pixCopyPaste} label={`QR Code Pix de ${formatBRL(pix.amount)} para ${pix.receiverName ?? "a GK Mídias"}`} />
           <div className="pay-copy">
-            <input className="input" readOnly value={pix.copy} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
-            <button className="btn btn-primary" type="button" onClick={() => void navigator.clipboard.writeText(pix.copy).then(() => setCopied(true))}>
+            <input className="input" readOnly value={pix.pixCopyPaste} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn btn-primary" type="button" onClick={() => void navigator.clipboard.writeText(pix.pixCopyPaste!).then(() => setCopied(true))}>
               {copied ? "Código copiado" : "Copiar código Pix"}
             </button>
           </div>
-          <p className="hint">No app do banco, leia o QR Code ou escolha <strong>Pix copia e cola</strong>. A confirmação aparece aqui sozinha assim que o pagamento cair.</p>
+          <p className="hint">
+            No app do banco, leia o QR Code ou escolha <strong>Pix copia e cola</strong> e cole o código. O pagamento vai direto para <strong>{pix.receiverName}</strong>, com o valor e o código do pedido já preenchidos.
+          </p>
         </>
       )}
-      {(expired || (error && !busy)) && (
-        <>
-          {expired && <p className="notice">O prazo deste Pix acabou e o horário foi liberado. Se ainda estiver livre, você pode gerar outro.</p>}
-          <div className="actions"><button className="btn btn-primary" type="button" disabled={busy} onClick={() => { setPix(null); void generate(); }}>Gerar novo Pix</button></div>
-        </>
+      {pix && (
+        <div className="actions">
+          {expired && <button className="btn btn-primary" type="button" disabled={busy} onClick={() => { setPix(null); void fetchPix().then(onChange); }}>Gerar novo Pix</button>}
+          {!proofOpen && <button className={`btn ${expired ? "btn-ghost" : "btn-primary"}`} type="button" onClick={() => setProofOpen(true)}>Já realizei o pagamento</button>}
+          {whatsapp && <a className="btn btn-ghost" href={waLink(whatsapp, proofMsg)} target="_blank" rel="noopener noreferrer">Falar com a GK no WhatsApp</a>}
+        </div>
+      )}
+      {proofOpen && (
+        <div className="pay-proof">
+          <label className="field">
+            <span>Comprovante do Pix (foto ou PDF, até 5 MB)</span>
+            <input className="input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { setSendError(null); setFile(e.target.files?.[0] ?? null); }} />
+          </label>
+          {sendError && <p className="error" role="alert">{sendError}</p>}
+          <div className="actions">
+            <button className="btn btn-primary" type="button" disabled={busy || !file} onClick={() => void send()}>{busy ? "Enviando…" : "Enviar comprovante"}</button>
+            <button className="btn btn-ghost" type="button" onClick={() => { setProofOpen(false); setFile(null); }}>Cancelar</button>
+          </div>
+          <p className="hint">A GK confere o pagamento no banco antes de confirmar.</p>
+        </div>
       )}
     </section>
   );
@@ -283,63 +309,12 @@ function RetryPix({ code, token, onChange }: { code: string; token: string; onCh
       <div className="actions">
         <button className="btn btn-primary" type="button" disabled={busy} onClick={async () => {
           setBusy(true); setError(null);
-          const r = await createDepositPix(code, token);
+          const r = await preparePix(code, token);
           setBusy(false);
           if (!r.ok) return setError(r.error);
           onChange();
         }}>{busy ? "Gerando…" : "Gerar novo Pix"}</button>
       </div>
-    </section>
-  );
-}
-
-const fmtDateTime = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
-
-/** Pix direto na chave da GK (copia e cola com valor e código do pedido). A GK confirma pelo extrato. */
-function PixBox({ code, due, whatsapp }: { code: string; due: NonNullable<PaymentInfo["due"]>; whatsapp: string | null }) {
-  const [copied, setCopied] = useState(false);
-  const label = due.kind === "deposit" ? "sinal" : "saldo";
-  let payload: string | null = null;
-  try {
-    payload = due.pix ? pixPayload({ ...due.pix, amountCents: due.amount }) : null;
-  } catch {
-    payload = null;
-  }
-  const proof = `Olá! Paguei o ${label} do pedido ${code} (${formatBRL(due.amount)}). Segue o comprovante.`;
-  return (
-    <section className="pay" aria-labelledby="pix-title">
-      <h2 id="pix-title">Pague o {label} por Pix: {formatBRL(due.amount)}</h2>
-      {due.kind === "deposit" ? (
-        <p className="hint">
-          O sinal de 30% garante a sua data{due.deadline ? <>. Pague até <time dateTime={due.deadline}>{fmtDateTime(due.deadline)}</time>; depois disso a reserva é liberada</> : ""}.
-          O restante é pago no dia do jogo.
-        </p>
-      ) : (
-        <p className="hint">O saldo é pago no dia do jogo, pelo mesmo Pix.</p>
-      )}
-      {payload && due.pix ? (
-        <>
-          <PixQR payload={payload} label={`QR Code Pix de ${formatBRL(due.amount)} para ${due.pix.name}`} />
-          <div className="pay-copy">
-            <input className="input" readOnly value={payload} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
-            <button className="btn btn-primary" onClick={() => void navigator.clipboard.writeText(payload!).then(() => setCopied(true))}>
-              {copied ? "Código copiado" : "Copiar código Pix"}
-            </button>
-          </div>
-          <p className="hint">
-            No app do banco, leia o QR Code ou escolha <strong>Pix copia e cola</strong> e cole o código. O pagamento vai direto para <strong>{due.pix.name}</strong>, com o valor e o código do pedido já preenchidos.
-          </p>
-        </>
-      ) : (
-        <p className="notice">A GK envia os dados do Pix pelo WhatsApp.</p>
-      )}
-      {whatsapp && (
-        <a className="btn btn-ghost" href={waLink(whatsapp, proof)} target="_blank" rel="noopener noreferrer">
-          Enviar comprovante no WhatsApp
-        </a>
-      )}
-      <p className="hint">A confirmação aparece aqui depois que a GK conferir o pagamento.</p>
     </section>
   );
 }

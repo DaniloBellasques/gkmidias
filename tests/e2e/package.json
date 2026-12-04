@@ -1,7 +1,7 @@
 {
   "name": "gk-teste-ponta-a-ponta",
   "private": true,
-  "description": "Simulação da contratação completa contra o banco real das migrações (fora do monorepo). Edge Functions do Pix rodam no Deno de verdade contra um dublê do Mercado Pago.",
+  "description": "Simulação da contratação completa contra o banco real das migrações (fora do monorepo). A função do comprovante do Pix (payment-proof) roda no Deno de verdade.",
   "type": "module",
   "dependencies": {
     "pg": "^8",

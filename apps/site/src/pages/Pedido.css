@@ -131,14 +131,7 @@
   width: 100%;
   height: auto;
 }
-/* Pix automático: prazo com contagem regressiva */
-.pay-when {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
-  margin: 0;
-}
+/* Pix direto: prazo com contagem regressiva, conferência e envio do comprovante */
 .pay-left {
   color: var(--gold);
   font-size: var(--t-lg);
@@ -148,4 +141,31 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+.pay-left {
+  margin-left: 6px;
+}
+.pay-state {
+  justify-self: start;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.pay-proof {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.pay-proof .field {
+  display: grid;
+  gap: 6px;
+}
+.pay-proof input[type="file"] {
+  padding: 10px;
+  max-width: 100%;
 }

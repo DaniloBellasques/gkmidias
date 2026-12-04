@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { pixPayload } from "@gk/core";
+import { normalizePixKey, PIX_KEY_TYPES, pixText, type PixKeyType } from "@gk/core";
 import { friendly, SITE_URL, supabase } from "../lib/sb";
 import { useRole } from "./Panel";
 
@@ -12,7 +12,7 @@ type Part = "contato" | "redes" | "comercial" | "deslocamento";
 const FIELDS: Record<Part, string[]> = {
   contato: ["whatsapp", "email", "banlek_url"],
   redes: ["instagram", "tiktok", "youtube_url", "facebook_url"],
-  comercial: ["pix_auto", "pix_hold_minutes", "pix_key", "pix_receiver_name", "pix_city", "cancel_refund_hours", "deposit_link_hours", "min_lead_days", "default_event_minutes", "legal_name", "legal_document"],
+  comercial: ["pix_auto", "pix_hold_minutes", "pix_key_type", "pix_key", "pix_receiver_name", "pix_city", "cancel_refund_hours", "deposit_link_hours", "min_lead_days", "default_event_minutes", "legal_name", "legal_document"],
   deslocamento: [],
 };
 const NUMS = ["cancel_refund_hours", "deposit_link_hours", "min_lead_days", "default_event_minutes", "pix_hold_minutes"];
@@ -54,9 +54,18 @@ export function Settings({ part }: { part: Part }) {
   const set = (k: string) => (e: { target: { value: string } }) => { setSaved(null); setV({ ...v, [k]: e.target.value }); };
   const setTr = (k: (typeof TRAVEL)[number]) => (e: { target: { value: string } }) => { setSaved(null); setT({ ...t!, [k]: e.target.value }); };
 
+  // mesma validação do banco (pix_key_normalize): avisa antes de salvar
   let pixCheck: string | null = null;
-  if (part === "comercial" && v.pix_key && v.pix_receiver_name && v.pix_city) {
-    try { pixPayload({ key: v.pix_key, name: v.pix_receiver_name, city: v.pix_city, amountCents: 100, txid: "TESTE" }); } catch (e) { pixCheck = (e as Error).message; }
+  let pixKey: string | null = null;
+  if (part === "comercial" && v.pix_key?.trim()) {
+    const n = normalizePixKey(v.pix_key_type as PixKeyType, v.pix_key);
+    if (n.ok) pixKey = n.key; else pixCheck = n.error;
+  }
+  if (part === "comercial" && !pixCheck && pixKey && (v.pix_receiver_name?.trim() || v.pix_city?.trim())) {
+    if (!pixText(v.pix_receiver_name ?? "", 25) || !pixText(v.pix_city ?? "", 15)) pixCheck = "Informe o nome e a cidade do recebedor, como aparecem no banco.";
+  }
+  if (part === "comercial" && v.pix_auto && (!v.pix_key?.trim() || !v.pix_receiver_name?.trim() || !v.pix_city?.trim()) && !pixCheck) {
+    pixCheck = "Para gerar o Pix na hora, cadastre a chave Pix, o nome e a cidade do recebedor.";
   }
 
   function validate(): string | null {
@@ -68,7 +77,7 @@ export function Settings({ part }: { part: Part }) {
     if (v!.youtube_url && !/^https:\/\/(www\.)?youtube\.com\//.test(v!.youtube_url)) return "YouTube: cole o link do canal (https://www.youtube.com/…).";
     if (v!.facebook_url && !/^https:\/\/(www\.)?facebook\.com\//.test(v!.facebook_url)) return "Facebook: cole o link da página (https://www.facebook.com/…).";
     if (pixCheck) return pixCheck;
-    if (v!.pix_hold_minutes && (Number(v!.pix_hold_minutes) < 30 || Number(v!.pix_hold_minutes) > 1440)) return "O prazo do Pix automático vai de 30 minutos (mínimo do Mercado Pago) a 1440 minutos (24 horas).";
+    if (v!.pix_hold_minutes && (Number(v!.pix_hold_minutes) < 30 || Number(v!.pix_hold_minutes) > 1440)) return "O tempo para pagar o sinal vai de 30 minutos a 1440 minutos (24 horas).";
     if (part === "deslocamento" && t) {
       const cep = t.origin_cep.replace(/\D/g, "");
       if (t.enabled && cep.length !== 8) return "Informe o CEP de origem (8 números) para ligar a cobrança.";
@@ -135,20 +144,30 @@ export function Settings({ part }: { part: Part }) {
         {part === "comercial" && (
           <>
             <fieldset disabled={ro}>
-              <legend>Pix automático do sinal (Mercado Pago)</legend>
-              <label className="check span2"><input type="checkbox" checked={!!v.pix_auto} onChange={(e) => { setSaved(null); setV({ ...v, pix_auto: e.target.checked ? "1" : "" }); }} />
-                <span>Gerar o Pix do sinal na hora e confirmar sozinho quando o pagamento cair</span></label>
-              <label>Tempo para pagar o sinal (minutos)<input inputMode="numeric" value={v.pix_hold_minutes} onChange={set("pix_hold_minutes")} />
-                <small className="muted">O horário fica guardado esse tempo. Mínimo de 30 (regra do Mercado Pago).</small></label>
-              <p className="muted span2">Ligue só depois de cadastrar as credenciais do Mercado Pago no Supabase. Desligado, o pedido passa pela aprovação da equipe e o Pix abaixo é conferido pelo extrato, como antes.</p>
+              <legend>Configurações de pagamento (Pix direto na sua conta)</legend>
+              <p className="muted span2">O site gera o Pix com esta chave: o dinheiro cai direto na conta ligada a ela, sem intermediário e sem taxa. O cliente envia o comprovante e você confirma no pedido depois de ver o Pix no banco.</p>
+              <label>Tipo da chave
+                <select value={v.pix_key_type} onChange={set("pix_key_type")}>
+                  <option value="">Escolha…</option>
+                  {PIX_KEY_TYPES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+              </label>
+              <label>Chave Pix<input value={v.pix_key} onChange={set("pix_key")} placeholder={PIX_KEY_TYPES.find((k) => k.value === v.pix_key_type)?.placeholder ?? "Escolha o tipo primeiro"} autoComplete="off" spellCheck={false} />
+                <small className="muted">{pixKey ? <>Será usada como <strong>{pixKey}</strong>.</> : "Use a chave que já existe na conta da GK."}</small></label>
+              <label>Nome do recebedor<input value={v.pix_receiver_name} onChange={set("pix_receiver_name")} placeholder="GK MIDIAS" />
+                <small className="muted">{v.pix_receiver_name?.trim() ? <>No Pix: <strong>{pixText(v.pix_receiver_name, 25)}</strong> (até 25 letras, sem acento).</> : "Como aparece na conta do banco."}</small></label>
+              <label>Cidade do recebedor<input value={v.pix_city} onChange={set("pix_city")} placeholder="SAO PAULO" />
+                <small className="muted">{v.pix_city?.trim() ? <>No Pix: <strong>{pixText(v.pix_city, 15)}</strong> (até 15 letras).</> : "Cidade da conta."}</small></label>
+              {pixCheck && <p className="error span2">{pixCheck}</p>}
+              <p className="muted span2">Trocar a chave vale só para os próximos Pix. Cada pagamento guarda a chave usada, e toda alteração fica no histórico.</p>
             </fieldset>
             <fieldset disabled={ro}>
-              <legend>Pix (recebimento do sinal e do saldo)</legend>
-              <label className="span2">Chave Pix<input value={v.pix_key} onChange={set("pix_key")} placeholder="CNPJ, e-mail, telefone ou chave aleatória" autoComplete="off" />
-                <small className="muted">Vai dentro do código Pix só para quem tem o link do pedido. Uma chave aleatória evita mostrar CPF ou telefone ao cliente.</small></label>
-              <label>Nome do recebedor<input value={v.pix_receiver_name} onChange={set("pix_receiver_name")} placeholder="GK MIDIAS" maxLength={25} /><small className="muted">Até 25 letras, como no banco.</small></label>
-              <label>Cidade do recebedor<input value={v.pix_city} onChange={set("pix_city")} placeholder="SAO PAULO" maxLength={15} /></label>
-              {pixCheck && <p className="error span2">{pixCheck}</p>}
+              <legend>Pix na hora</legend>
+              <label className="check span2"><input type="checkbox" checked={!!v.pix_auto} onChange={(e) => { setSaved(null); setV({ ...v, pix_auto: e.target.checked ? "1" : "" }); }} />
+                <span>Mostrar o Pix do sinal logo depois do pedido e guardar o horário enquanto o cliente paga</span></label>
+              <label>Tempo para pagar o sinal (minutos)<input inputMode="numeric" value={v.pix_hold_minutes} onChange={set("pix_hold_minutes")} />
+                <small className="muted">Mínimo de 30. Quando o cliente envia o comprovante, o horário fica guardado até você conferir.</small></label>
+              <p className="muted span2">Desligado, o pedido passa primeiro pela sua aprovação da data, e o Pix aparece para o cliente depois disso.</p>
             </fieldset>
             <fieldset disabled={ro}>
               <legend>Prazos e agenda</legend>

@@ -16,11 +16,12 @@ type Order = {
   customer: { name: string; whatsapp: string; email: string | null } | null;
 };
 type Item = { name: string; detail: string; amount_cents: number; parent_id: string | null };
-type Payment = { id: string; kind: "deposit" | "balance" | "other"; amount_cents: number; status: string; provider: string; provider_payment_id: string | null; manual_note: string | null; confirmed_at: string | null; created_at: string; expires_at: string | null };
+type Payment = { id: string; kind: "deposit" | "balance" | "other"; amount_cents: number; status: string; provider: string; provider_payment_id: string | null; manual_note: string | null; confirmed_at: string | null; created_at: string; expires_at: string | null;
+  pix_key: string | null; pix_txid: string | null; proof_path: string | null; proof_mime: string | null; proof_submitted_at: string | null; review_note: string | null; reviewed_at: string | null };
 type History = { id: number; to_status: OrderStatus; note: string | null; changed_at: string };
 type Staff = { id: string; name: string };
 
-const PAY_LABEL: Record<string, string> = { pending: "Pendente", confirmed: "Confirmado", failed: "Falhou", refunded: "Devolvido / a devolver", expired: "Expirado" };
+const PAY_LABEL: Record<string, string> = { pending: "Aguardando pagamento", under_review: "Aguardando conferência", confirmed: "Pagamento confirmado", rejected: "Pagamento recusado", failed: "Falhou", refunded: "Devolvido / a devolver", expired: "Expirado" };
 const KIND_LABEL = { deposit: "Sinal", balance: "Saldo", other: "Outro" };
 const dt = (iso: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
@@ -42,7 +43,7 @@ export function OrderDetail() {
     const [a, b, c, d, e, f] = await Promise.all([
       supabase!.from("orders").select("*, customer:customers(name, whatsapp, email), roster:order_athletes(athlete:athletes(name, jersey_number))").eq("id", id).maybeSingle(),
       supabase!.from("order_items").select("name, detail, amount_cents, parent_id").eq("order_id", id).order("sort"),
-      supabase!.from("payments").select("id, kind, amount_cents, status, provider, provider_payment_id, manual_note, confirmed_at, created_at, expires_at").eq("order_id", id).order("created_at"),
+      supabase!.from("payments").select("id, kind, amount_cents, status, provider, provider_payment_id, manual_note, confirmed_at, created_at, expires_at, pix_key, pix_txid, proof_path, proof_mime, proof_submitted_at, review_note, reviewed_at").eq("order_id", id).order("created_at"),
       supabase!.from("order_status_history").select("id, to_status, note, changed_at").eq("order_id", id).order("id", { ascending: false }),
       supabase!.from("staff").select("id, name").eq("active", true).order("name"),
       supabase!.from("settings").select("cancel_refund_hours").maybeSingle(),
@@ -129,8 +130,8 @@ export function OrderDetail() {
           {payments.length === 0 ? <p className="muted">Nenhum pagamento registrado.</p> : (
             <ul className="lines">
               {payments.map((p) => (
-                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}{p.provider === "mercadopago" ? " · Pix Mercado Pago" : p.provider === "manual" ? " · registrado pela equipe" : ""}
-                  <small className="muted"> {p.confirmed_at ? `pago em ${dt(p.confirmed_at)}` : p.status === "pending" && p.expires_at ? `vence ${dt(p.expires_at)}` : dt(p.created_at)}{p.provider_payment_id && p.provider !== "manual" ? ` · transação ${p.provider_payment_id}` : ""}{p.manual_note ? ` — ${p.manual_note}` : ""}</small></span><span>{formatBRL(p.amount_cents)}</span></li>
+                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}{p.provider === "pix_direto" ? " · Pix direto" : p.provider === "mercadopago" ? " · Pix Mercado Pago" : p.provider === "manual" ? " · registrado pela equipe" : ""}
+                  <small className="muted"> {p.confirmed_at ? `pago em ${dt(p.confirmed_at)}` : p.status === "under_review" && p.proof_submitted_at ? `comprovante em ${dt(p.proof_submitted_at)}` : p.status === "pending" && p.expires_at ? `vence ${dt(p.expires_at)}` : dt(p.created_at)}{p.provider_payment_id && p.provider !== "manual" ? ` · transação ${p.provider_payment_id}` : ""}{p.pix_key ? ` · chave ${p.pix_key}` : ""}{p.status === "rejected" && p.review_note ? ` — recusado: ${p.review_note}` : ""}{p.manual_note ? ` — ${p.manual_note}` : ""}</small></span><span>{formatBRL(p.amount_cents)}</span></li>
               ))}
             </ul>
           )}
@@ -140,11 +141,18 @@ export function OrderDetail() {
       {/* ações, na ordem do fluxo */}
       {o.status === "requested" && <Approve o={o} staff={staff} busy={busy} onApprove={(ids) => run("Data aprovada. Gere o link e avise o cliente para pagar o sinal.", () => supabase!.rpc("approve_order_date", { p_order_id: o.id, p_staff_ids: ids }))} />}
 
-      {o.status === "awaiting_deposit" && depositDue > 0 && (
+      {payments.filter((p) => p.provider === "pix_direto" && (p.status === "under_review" || p.status === "pending" || p.status === "expired")).map((p) => (
+        <ReviewPix key={p.id} p={p} owner={owner} busy={busy}
+          onApprove={(tid, note) => run("Pagamento confirmado.", () => supabase!.rpc("review_pix_payment", { p_payment_id: p.id, p_approve: true, p_transaction_id: tid, p_note: note || null }),
+            (res) => res === "late_conflict" && setError("Pagamento registrado, mas o horário já foi ocupado por outro jogo: combine outro horário com o cliente ou devolva o valor."))}
+          onReject={(note) => run("Pagamento recusado. O cliente vê o motivo na página do pedido.", () => supabase!.rpc("review_pix_payment", { p_payment_id: p.id, p_approve: false, p_transaction_id: null, p_note: note }))} />
+      ))}
+
+      {o.status === "awaiting_deposit" && depositDue > 0 && !payments.some((p) => p.status === "under_review") && (
         <ConfirmPix kind="deposit" amount={depositDue} owner={owner} busy={busy}
           onConfirm={(note) => run("Sinal confirmado. A data está garantida.", () => supabase!.rpc("register_manual_payment", { p_order_id: o.id, p_kind: "deposit", p_amount_cents: depositDue, p_note: note }))} />
       )}
-      {o.status === "confirmed" && balanceDue > 0 && (
+      {o.status === "confirmed" && balanceDue > 0 && !payments.some((p) => p.status === "under_review") && (
         <ConfirmPix kind="balance" amount={balanceDue} owner={owner} busy={busy}
           onConfirm={(note) => run("Saldo confirmado.", () => supabase!.rpc("register_manual_payment", { p_order_id: o.id, p_kind: "balance", p_amount_cents: balanceDue, p_note: note }))} />
       )}
@@ -205,6 +213,55 @@ function Approve({ o, staff, busy, onApprove }: { o: Order; staff: Staff[]; busy
         <button type="button" className="btn" disabled={busy || ids.length === 0} onClick={() => onApprove(ids)}>Aprovar e reservar a data</button>
       </div>
       <small className="muted">A data fica reservada enquanto o cliente paga o sinal, no prazo definido em Configurações.</small>
+    </div>
+  );
+}
+
+/**
+ * Conferência do Pix direto. O comprovante abre por um link temporário (o arquivo fica num bucket privado).
+ * Confirmar pede o identificador da transação (E2E) que aparece no app do banco: a mesma transferência não
+ * confirma dois pagamentos. Recusar pede o motivo, que o cliente vê.
+ */
+function ReviewPix({ p, owner, busy, onApprove, onReject }: { p: Payment; owner: boolean; busy: boolean; onApprove: (tid: string, note: string) => void; onReject: (note: string) => void }) {
+  const [tid, setTid] = useState("");
+  const [note, setNote] = useState("");
+  const [why, setWhy] = useState("");
+  const [open, setOpen] = useState(p.status === "under_review");
+  const [proofErr, setProofErr] = useState<string | null>(null);
+  const label = p.kind === "deposit" ? "sinal" : "saldo";
+  async function view() {
+    setProofErr(null);
+    const { data, error } = await supabase!.storage.from("comprovantes").createSignedUrl(p.proof_path!, 300);
+    if (error || !data) return setProofErr("Não foi possível abrir o comprovante agora.");
+    window.open(data.signedUrl, "_blank", "noopener");
+  }
+  return (
+    <div className="card action">
+      <h2>{p.status === "under_review" ? `Conferir o Pix do ${label}: ${formatBRL(p.amount_cents)}` : `Pix do ${label} gerado: ${formatBRL(p.amount_cents)}`}</h2>
+      {p.status === "under_review" ? (
+        <p className="muted">O cliente informou o pagamento e enviou o comprovante{p.proof_submitted_at ? ` em ${dt(p.proof_submitted_at)}` : ""}. Confira no aplicativo do banco se o Pix de {formatBRL(p.amount_cents)} entrou na chave {p.pix_key}{p.pix_txid ? ` (código ${p.pix_txid})` : ""}.</p>
+      ) : (
+        <p className="muted">O cliente ainda não enviou comprovante. Se o Pix já apareceu no banco (ou o cliente mandou o comprovante pelo WhatsApp), confirme aqui.</p>
+      )}
+      {p.proof_path && <div className="actions"><button type="button" className="btn-quiet" onClick={() => void view()}>Ver comprovante ({p.proof_mime === "application/pdf" ? "PDF" : "imagem"})</button></div>}
+      {proofErr && <p className="error" role="alert">{proofErr}</p>}
+      {!owner ? <p className="muted">Só o responsável confirma ou recusa pagamentos.</p> : !open ? (
+        <div className="actions"><button type="button" className="btn-quiet" onClick={() => setOpen(true)}>Já recebi este Pix</button></div>
+      ) : (
+        <>
+          <label>Identificador da transação (aparece no comprovante e no app do banco)
+            <input value={tid} onChange={(e) => setTid(e.target.value)} placeholder="E12345678202612041530abcdef123456" autoComplete="off" spellCheck={false} />
+          </label>
+          <label>Observação (opcional)<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Conferido no app do banco" /></label>
+          <div className="actions"><button type="button" className="btn" disabled={busy || tid.trim().length < 6} onClick={() => onApprove(tid.trim(), note.trim())}>Confirmar pagamento recebido</button></div>
+          {p.status === "under_review" && (
+            <>
+              <label>Motivo da recusa (o cliente vê este texto)<input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Não encontrei o Pix no extrato" /></label>
+              <div className="actions"><button type="button" className="btn-danger" disabled={busy || why.trim().length < 5} onClick={() => onReject(why.trim())}>Recusar pagamento</button></div>
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }
