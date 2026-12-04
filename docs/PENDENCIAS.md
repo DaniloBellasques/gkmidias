@@ -11,7 +11,8 @@
 - [x] Supabase: migração 0014 (Gerenciar Site, fotos, horário) aplicada (02/12/2026)
 - [ ] Supabase: desligar cadastro aberto, URLs do Auth, convidar Kaique e Ana Clara, cadastrar na equipe, segredos das Edge Functions (ver PUBLICACAO-NETLIFY.md)
 - [ ] Cadastrar no Studio (Configurações de pagamento) o tipo e a chave Pix da GK, o nome do beneficiário e a cidade; depois ligar o Pix na hora (ver PAGAMENTOS-PIX.md)
-- [ ] Aplicar as migrações 0017 e 0018 no GK-MIDIAS-PROD e publicar `payment-proof` (com verificação de JWT) e as versões 410 de `payment-pix`/`payment-webhook` — depende de autorização
+- [x] Migrações 0017 e 0018 aplicadas no GK-MIDIAS-PROD; `payment-proof` publicada; `payment-pix`/`payment-webhook` na versão 410 (04/12/2026)
+- [ ] Publicar os novos site e Studio no Netlify (zips gk-site-pix-direto e gk-studio-pix-direto)
 - [ ] Fazer um Pix real de valor baixo para a chave da GK e conferir o fluxo inteiro (teste com dinheiro real só com autorização)
 - [ ] OpenRouteService (chave gratuita), só se o deslocamento for cobrado por km
 - [ ] Confirmar que os dados do banco antigo são só de teste e podem ficar fora da migração (ver MIGRACAO-E-ROLLBACK.md)
