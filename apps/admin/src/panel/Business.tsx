@@ -249,7 +249,7 @@ export function Finance() {
                 <td data-label="Tipo">{p.kind === "deposit" ? "Sinal" : "Saldo"}</td>
                 <td data-label="Situação"><span className={`status${p.status === "confirmed" ? " is-pub" : p.status === "under_review" ? " is-new" : ""}`}>{PAY_STATUS[p.status] ?? p.status}</span></td>
                 <td className="nowrap" data-label="Valor">{formatBRL(p.amount_cents)}</td>
-                <td data-label="Transação"><small className="muted">{p.provider === "manual" ? "registrado pela equipe" : p.provider === "pix_direto" ? (p.provider_payment_id ? `Pix ${p.provider_payment_id}` : "Pix direto") : p.provider_payment_id ? `Mercado Pago ${p.provider_payment_id}` : "—"}</small></td>
+                <td data-label="Transação"><small className="muted">{p.provider === "manual" ? "registrado pela equipe" : p.provider === "pix_direto" ? (p.provider_payment_id ? `Pix ${p.provider_payment_id}` : "Pix direto") : p.provider_payment_id ? `Transação ${p.provider_payment_id}` : "—"}</small></td>
               </tr>
             ))}</tbody>
           </table>

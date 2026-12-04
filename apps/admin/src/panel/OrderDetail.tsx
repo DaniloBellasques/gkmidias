@@ -130,7 +130,7 @@ export function OrderDetail() {
           {payments.length === 0 ? <p className="muted">Nenhum pagamento registrado.</p> : (
             <ul className="lines">
               {payments.map((p) => (
-                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}{p.provider === "pix_direto" ? " · Pix direto" : p.provider === "mercadopago" ? " · Pix Mercado Pago" : p.provider === "manual" ? " · registrado pela equipe" : ""}
+                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}{p.provider === "pix_direto" ? " · Pix direto" : p.provider === "manual" ? " · registrado pela equipe" : ""}
                   <small className="muted"> {p.confirmed_at ? `pago em ${dt(p.confirmed_at)}` : p.status === "under_review" && p.proof_submitted_at ? `comprovante em ${dt(p.proof_submitted_at)}` : p.status === "pending" && p.expires_at ? `vence ${dt(p.expires_at)}` : dt(p.created_at)}{p.provider_payment_id && p.provider !== "manual" ? ` · transação ${p.provider_payment_id}` : ""}{p.pix_key ? ` · chave ${p.pix_key}` : ""}{p.status === "rejected" && p.review_note ? ` — recusado: ${p.review_note}` : ""}{p.manual_note ? ` — ${p.manual_note}` : ""}</small></span><span>{formatBRL(p.amount_cents)}</span></li>
               ))}
             </ul>
@@ -231,9 +231,17 @@ function ReviewPix({ p, owner, busy, onApprove, onReject }: { p: Payment; owner:
   const label = p.kind === "deposit" ? "sinal" : "saldo";
   async function view() {
     setProofErr(null);
+    // A aba abre já no clique (Safari/iPhone bloqueiam abas abertas depois de um await)
+    const tab = window.open("", "_blank");
     const { data, error } = await supabase!.storage.from("comprovantes").createSignedUrl(p.proof_path!, 300);
-    if (error || !data) return setProofErr("Não foi possível abrir o comprovante agora.");
-    window.open(data.signedUrl, "_blank", "noopener");
+    if (error || !data) {
+      tab?.close();
+      return setProofErr("Não foi possível abrir o comprovante agora.");
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = data.signedUrl;
+    } else window.open(data.signedUrl, "_blank", "noopener");
   }
   return (
     <div className="card action">

@@ -281,6 +281,14 @@ async function storage(req, res, user, ip, url, raw) {
     if (!b.rows[0]?.public) return json(res, 400, { statusCode: "404", error: "not_found", message: "Bucket not found" });
     return serveFile(res, m[1], m[2]);
   }
+  if ((m = p.match(/^\/object\/sign\/([^/]+)\/(.+)$/)) && req.method === "POST") {
+    // createSignedUrl (um arquivo): o RLS de leitura decide se a URL é emitida
+    const { expiresIn = 60 } = JSON.parse(raw.toString() || "{}");
+    const seen = await as(user, ip, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [m[1], m[2]]));
+    if (!seen.rowCount) return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    const exp = Math.floor(Date.now() / 1000) + Number(expiresIn);
+    return json(res, 200, { signedURL: `/object/sign/${m[1]}/${m[2]}?token=${sign(m[1], m[2], exp)}` });
+  }
   if ((m = p.match(/^\/object\/sign\/([^/]+)\/(.+)$/)) && req.method === "GET") {
     if (!verify(url.searchParams.get("token"), m[1], m[2])) return json(res, 400, { statusCode: "400", error: "InvalidJWT", message: "invalid signature" });
     return serveFile(res, m[1], m[2]);
