@@ -23,7 +23,27 @@ serve(async (req) => {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-ip";
   const rl = await db.rpc("hit_rate_limit", { p_bucket: "deslocamento-ip", p_key: ip, p_max: 30, p_window_seconds: 3600 });
   if (rl.error) return json({ error: "Muitas consultas em pouco tempo. Tente de novo mais tarde." }, 429);
-  const { data: cfg } = await db.from("travel_settings").select("base_lat, base_lng, per_km_cents").single();
+  const { data: cfg } = await db.from("travel_settings").select("enabled, method, origin_cep, base_lat, base_lng, per_km_cents").single();
+  // cobrança desligada ou taxa fixa: não há distância a calcular (o valor sai do orçamento do servidor)
+  if (!cfg?.enabled) return json({ status: "ok", feeCents: 0, rule: "desativado" });
+  if (cfg.method === "fixed") return json({ status: "ok", rule: "taxa_fixa" });
+
+  // CEP de origem novo: localiza uma vez e guarda as coordenadas da base
+  if (key && cfg && (cfg.base_lat == null || cfg.base_lng == null) && cfg.origin_cep) {
+    const o = new URL(`${ORS}/geocode/search/structured`);
+    o.searchParams.set("api_key", key);
+    o.searchParams.set("postalcode", `${cfg.origin_cep.slice(0, 5)}-${cfg.origin_cep.slice(5)}`);
+    o.searchParams.set("country", "BR");
+    o.searchParams.set("size", "1");
+    const r = await fetch(o).catch(() => null);
+    const f = r?.ok ? (await r.json())?.features?.[0] : null;
+    if (f) {
+      const [lng0, lat0] = f.geometry.coordinates as [number, number];
+      cfg.base_lat = lat0;
+      cfg.base_lng = lng0;
+      await db.from("travel_settings").update({ base_lat: lat0, base_lng: lng0 }).eq("id", true);
+    }
+  }
   if (!key || !cfg?.base_lat || !cfg?.base_lng || cfg.per_km_cents == null) {
     return json({ status: "pending", reason: "Deslocamento ainda não configurado" });
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { bookingMessage, formatBRL, waLink, type CartLine } from "@gk/core";
 import {
   getAvailability,
@@ -60,6 +60,11 @@ const emptyGame: Game = { sport: "", startTime: "", category: "", team: "", oppo
 
 export function Agendar() {
   const settings = useSettings();
+  const navigate = useNavigate();
+  // configurações do Studio: deslocamento (ligado/desligado, taxa fixa ou por km) e Pix automático do sinal
+  const travelOn = !!settings?.travelEnabled;
+  const perKm = travelOn && settings?.travelMethod === "per_km";
+  const pixAuto = !!settings?.pixAuto;
   const [step, setStep] = useState(0);
   const [date, setDate] = useState<string | null>(null);
   const [game, setGame] = useState<Game>(emptyGame);
@@ -127,7 +132,7 @@ export function Agendar() {
       setGame((g) => ({ ...g, address: addr }));
       setTravel(null);
       setCep((c) => ({ ...c, status: "ok" }));
-      if (number.trim()) void calcTravel(addr);
+      if (number.trim() && perKm) void calcTravel(addr);
     } catch {
       setCep((c) => ({ ...c, status: "error" }));
     }
@@ -151,7 +156,7 @@ export function Agendar() {
   }, [cart, travel?.travelQuoteId, needsAthletes, athletes]);
 
   const calcTravel = async (addr: string = game.address) => {
-    if (addr.trim().length < 8) return;
+    if (!perKm || addr.trim().length < 8) return;
     setTravelLoading(true);
     const r = await quoteTravel(addr.trim());
     setTravel(r.ok ? r.data : { status: "pending", reason: r.error });
@@ -170,6 +175,11 @@ export function Agendar() {
       if (game.venueName.trim().length < 2) e.venueName = "Informe o local";
       if (game.address.trim().length < 8) e.address = "Informe o endereço com número, bairro e cidade";
       if (travel?.status === "out_of_area") e.address = "Esse endereço está fora da área atendida. Fale com a GK pelo WhatsApp.";
+      if (travelOn) {
+        const d = cep.value.replace(/\D/g, "");
+        if (d.length !== 8) e.cep = "Informe o CEP do local (8 números)";
+        else if (cep.status === "notfound") e.cep = "CEP não encontrado. Confira os números.";
+      }
     }
     if (s === 2) {
       if (!format) e.format = "Escolha o formato da cobertura";
@@ -184,6 +194,7 @@ export function Agendar() {
       const d = contact.whatsapp.replace(/\D/g, "");
       if (d.length < 10 || d.length > 11) e.whatsapp = "Informe o WhatsApp com DDD";
       if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "E-mail inválido";
+      else if (pixAuto && !contact.email.trim()) e.email = "Informe o e-mail: ele identifica o pagamento do Pix";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -208,15 +219,17 @@ export function Agendar() {
       date,
       format,
       athletes: needsAthletes ? athletes : undefined,
-      travelQuoteId: travel?.travelQuoteId ?? null,
-      game,
+      travelQuoteId: perKm ? travel?.travelQuoteId ?? null : null,
+      game: { ...game, cep: cep.value.replace(/\D/g, "") || undefined },
       cart,
       contact,
       acceptTerms: accepted,
       roster: roster.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), jersey: r.jersey.trim() })),
     });
     setSending(false);
-    if (r.ok) setDone({ code: r.data.code, token: r.data.token });
+    // com Pix automático o horário já está segurado: vai direto para a página do pedido, onde o Pix aparece
+    if (r.ok && r.data.status === "awaiting_deposit") navigate(`/pedido/${r.data.code}?t=${r.data.token}`);
+    else if (r.ok) setDone({ code: r.data.code, token: r.data.token });
     else setSubmitError(r.error);
   };
 
@@ -317,13 +330,14 @@ export function Agendar() {
                 <input className="input" value={game.venueName} onChange={(e) => setGame({ ...game, venueName: e.target.value })} aria-invalid={!!errors.venueName} />
               </Field>
               <div className="cep-row">
-                <Field label="CEP do local" hint={cep.status === "notfound" ? "CEP não encontrado. Preencha o endereço abaixo." : cep.status === "error" ? "Não foi possível consultar o CEP agora. Preencha o endereço abaixo." : "Preenche o endereço automaticamente"}>
+                <Field label="CEP do local" error={errors.cep} hint={cep.status === "notfound" ? "CEP não encontrado. Preencha o endereço abaixo." : cep.status === "error" ? "Não foi possível consultar o CEP agora. Preencha o endereço abaixo." : travelOn ? "Usado para o deslocamento e para preencher o endereço" : "Preenche o endereço automaticamente"}>
                   <input
                     className="input"
                     inputMode="numeric"
                     autoComplete="postal-code"
                     placeholder="00000-000"
                     value={cep.value}
+                    aria-invalid={!!errors.cep}
                     onChange={(e) => {
                       const d = e.target.value.replace(/\D/g, "").slice(0, 8);
                       setCep((c) => ({ ...c, value: d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d, status: "" }));
@@ -342,7 +356,7 @@ export function Agendar() {
                 </Field>
               </div>
               {cep.status === "loading" && <p className="hint">Consultando o CEP…</p>}
-              <Field label="Endereço do local" error={errors.address} hint="Rua, número, bairro e cidade — usado para calcular o deslocamento">
+              <Field label="Endereço do local" error={errors.address} hint={perKm ? "Rua, número, bairro e cidade — usado para calcular o deslocamento" : "Rua, número, bairro e cidade"}>
                 <input
                   className="input"
                   value={game.address}
@@ -352,7 +366,7 @@ export function Agendar() {
                   autoComplete="street-address"
                 />
               </Field>
-              <TravelNote travel={travel} loading={travelLoading} />
+              {perKm && <TravelNote travel={travel} loading={travelLoading} />}
             </div>
           )}
 
@@ -474,7 +488,7 @@ export function Agendar() {
               <Field label="WhatsApp com DDD" error={errors.whatsapp}>
                 <input className="input" inputMode="tel" value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value })} aria-invalid={!!errors.whatsapp} autoComplete="tel" placeholder="(11) 90000-0000" />
               </Field>
-              <Field label="E-mail (opcional)" error={errors.email}>
+              <Field label={pixAuto ? "E-mail" : "E-mail (opcional)"} error={errors.email} hint={pixAuto ? "Identifica o pagamento do Pix" : undefined}>
                 <input className="input" type="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} aria-invalid={!!errors.email} autoComplete="email" />
               </Field>
               <Field label="Observações (opcional)">
@@ -520,7 +534,7 @@ export function Agendar() {
           </div>
         </div>
 
-        <QuotePanel quote={quote} error={quoteError} travel={travel} visible={step >= 2}
+        <QuotePanel quote={quote} error={quoteError} travel={travel} pixAuto={pixAuto} holdMinutes={settings?.pixHoldMinutes ?? 30} visible={step >= 2}
           when={date && TIME_RE.test(game.startTime) ? { date: brDate(date), time: game.startTime, until: endTime(game.startTime, coverageMin) } : null} />
       </div>
     </div>
@@ -568,7 +582,7 @@ function TravelNote({ travel, loading }: { travel: TravelQuoteResponse | null; l
   return <p className={cls} aria-live="polite">{text}</p>;
 }
 
-function QuotePanel({ quote, error, travel, visible, when }: { quote: ServerQuote | null; error: string | null; travel: TravelQuoteResponse | null; visible: boolean; when: { date: string; time: string; until: string } | null }) {
+function QuotePanel({ quote, error, travel, pixAuto, holdMinutes, visible, when }: { quote: ServerQuote | null; error: string | null; travel: TravelQuoteResponse | null; pixAuto: boolean; holdMinutes: number; visible: boolean; when: { date: string; time: string; until: string } | null }) {
   void visible; // o resumo fica sempre visível; antes da etapa 3 mostra a orientação
   return (
     <aside className="quote-wrap" aria-live="polite" aria-label="Orçamento">
@@ -594,10 +608,12 @@ function QuotePanel({ quote, error, travel, visible, when }: { quote: ServerQuot
                 <span className="score">{formatBRL(l.amount)}</span>
               </li>
             ))}
-            <li>
-              <span>Deslocamento{travel?.oneWayKm != null && <small>{travel.oneWayKm} km</small>}</span>
-              <span className="score">{quote.travelStatus === "pending" ? "a calcular" : formatBRL(quote.travel)}</span>
-            </li>
+            {quote.travelRule !== "desativado" && (
+              <li>
+                <span>Deslocamento{travel?.oneWayKm != null && <small>{travel.oneWayKm} km</small>}</span>
+                <span className="score">{quote.travelStatus === "pending" ? "a calcular" : formatBRL(quote.travel)}</span>
+              </li>
+            )}
           </ul>
           <div className="quote-total">
             <span>Total estimado{quote.provisional && <small> (deslocamento a calcular)</small>}</span>
@@ -609,7 +625,9 @@ function QuotePanel({ quote, error, travel, visible, when }: { quote: ServerQuot
           </div>
           <p className="quote-secure">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 1 1 12 0v3M5 11h14v10H5z" /></svg>
-            O sinal só é cobrado depois que a GK confirma a data, por Pix.
+            {pixAuto
+              ? `O sinal é pago por Pix logo depois do envio. O horário fica guardado por ${holdMinutes} minutos e é confirmado quando o pagamento cair.`
+              : "O sinal só é cobrado depois que a GK confirma a data, por Pix."}
           </p>
         </>
       )}

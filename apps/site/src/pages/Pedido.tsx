@@ -2,7 +2,7 @@ import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { formatBRL, ORDER_STATUS_LABEL, pixPayload, PRODUCTION_STAGE_LABEL, PRODUCTION_STAGES, waLink, type OrderStatus, type ProductionStage } from "@gk/core";
-import { getOrder, getPaymentInfo, type PaymentInfo } from "../lib/api";
+import { createDepositPix, getOrder, getPaymentInfo, type PaymentInfo } from "../lib/api";
 import { useSettings } from "../components/Layout";
 import "./Agendar.css";
 import "./Pedido.css";
@@ -35,6 +35,9 @@ interface Order {
   balance: number;
   travel: number;
   travelStatus: string;
+  travelRule: string | null;
+  pixAuto: boolean;
+  holdUntil: string | null;
   received: number;
   stage: ProductionStage | null;
   banlekAlbumUrl: string | null;
@@ -62,8 +65,8 @@ export function Pedido() {
 
   // atualiza sozinho enquanto há pagamento pendente (o webhook confirma em segundos)
   useEffect(() => {
-    if (!order?.payments.some((p) => p.status === "pending")) return;
-    const t = setInterval(load, 8000);
+    if (!order || (order.status !== "awaiting_deposit" && !order.payments.some((p) => p.status === "pending"))) return;
+    const t = setInterval(load, 5000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order]);
@@ -72,6 +75,10 @@ export function Pedido() {
   if (!order) return <div className="book wrap" aria-busy="true" />;
 
   const pending = order.payments.find((p) => p.status === "pending");
+  // Pix automático do sinal (Mercado Pago): gerado na hora, confirmado só pelo aviso do Mercado Pago
+  const autoDeposit = order.status === "awaiting_deposit" && !!pay?.due?.auto;
+  const lastDeposit = [...order.payments].reverse().find((p) => p.kind === "deposit");
+  const canRetry = order.status === "requested" && order.pixAuto && order.travelStatus === "ok" && lastDeposit?.status === "expired";
   const outstanding = Math.max(0, order.total - order.received);
   const stageIdx = order.stage ? PRODUCTION_STAGES.indexOf(order.stage) : -1;
 
@@ -87,10 +94,17 @@ export function Pedido() {
 
       <div className="book-body">
         <div className="stack">
-          {pending && (
+          {autoDeposit && pay?.due && (
+            <AutoPix code={order.code} token={token} amount={pay.due.amount} pending={pending?.kind === "deposit" ? pending : undefined} onChange={load} />
+          )}
+
+          {canRetry && <RetryPix code={order.code} token={token} onChange={load} />}
+
+          {pending && !autoDeposit && (
             <section className="pay" aria-labelledby="pay-title">
               <h2 id="pay-title">Pague o {pending.kind === "deposit" ? "sinal" : "saldo"}: {formatBRL(pending.amount)}</h2>
-              {pending.pixQrBase64 && <img className="pay-qr" src={`data:image/png;base64,${pending.pixQrBase64}`} alt="QR Code Pix" width="220" height="220" />}
+              {pending.pixCopyPaste ? <PixQR payload={pending.pixCopyPaste} label={`QR Code Pix de ${formatBRL(pending.amount)}`} />
+                : pending.pixQrBase64 && <img className="pay-qr" src={`data:image/png;base64,${pending.pixQrBase64}`} alt="QR Code Pix" width="220" height="220" />}
               {pending.pixCopyPaste && (
                 <div className="pay-copy">
                   <input className="input" readOnly value={pending.pixCopyPaste} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
@@ -103,9 +117,15 @@ export function Pedido() {
             </section>
           )}
 
-          {!pending && pay?.due && <PixBox code={order.code} due={pay.due} whatsapp={settings?.whatsapp ?? null} />}
+          {!pending && !autoDeposit && pay?.due && <PixBox code={order.code} due={pay.due} whatsapp={settings?.whatsapp ?? null} />}
 
-          {order.status === "requested" && <p className="notice">A GK está conferindo a agenda. Quando a data for aprovada, o Pix do sinal aparece aqui e você recebe o aviso pelo WhatsApp.</p>}
+          {order.status === "requested" && !canRetry && (
+            <p className="notice">
+              {order.pixAuto && order.travelStatus === "pending"
+                ? "A GK está conferindo o deslocamento. Quando o valor for fechado, o Pix do sinal aparece aqui e você recebe o aviso pelo WhatsApp."
+                : "A GK está conferindo a agenda. Quando a data for aprovada, o Pix do sinal aparece aqui e você recebe o aviso pelo WhatsApp."}
+            </p>
+          )}
 
           {stageIdx >= 0 && (
             <section aria-labelledby="prod-title">
@@ -138,7 +158,9 @@ export function Pedido() {
                 <span className="score">{formatBRL(it.amount)}</span>
               </li>
             ))}
-            <li><span>Deslocamento</span><span className="score">{order.travelStatus === "pending" ? "a calcular" : formatBRL(order.travel)}</span></li>
+            {order.travelRule !== "desativado" && (
+              <li><span>Deslocamento</span><span className="score">{order.travelStatus === "pending" ? "a calcular" : formatBRL(order.travel)}</span></li>
+            )}
           </ul>
           <div className="quote-total"><span>Total</span><strong className="score">{formatBRL(order.total)}</strong></div>
           <div className="quote-split">
@@ -161,6 +183,113 @@ export function Pedido() {
         </aside>
       </div>
     </div>
+  );
+}
+
+const fmtTime = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+
+/** Contagem regressiva até o Pix vencer (atualiza a cada segundo). */
+function useRemaining(until: string | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!until) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [until]);
+  return until ? Math.max(0, new Date(until).getTime() - now) : 0;
+}
+const mmss = (ms: number) => {
+  const s = Math.ceil(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Pix do sinal pelo Mercado Pago. Gera ao abrir a página (ou reaproveita o que já existe) e mostra o prazo.
+ * Não há botão de "já paguei": a página muda para "Confirmado" quando o Mercado Pago avisa o pagamento.
+ */
+function AutoPix({ code, token, amount, pending, onChange }: { code: string; token: string; amount: number; pending?: Payment; onChange: () => void }) {
+  const [pix, setPix] = useState<{ copy: string; expiresAt: string } | null>(
+    pending?.pixCopyPaste && pending.expiresAt ? { copy: pending.pixCopyPaste, expiresAt: pending.expiresAt } : null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const left = useRemaining(pix?.expiresAt ?? null);
+
+  async function generate(tries = 0) {
+    setBusy(true);
+    setError(null);
+    const r = await createDepositPix(code, token);
+    if (!r.ok) { setBusy(false); return setError(r.error); }
+    if ("busy" in r.data) {
+      if (tries < 5) return void setTimeout(() => void generate(tries + 1), 2500);
+      setBusy(false);
+      return setError("O Pix está demorando para sair. Tente de novo em instantes.");
+    }
+    setPix({ copy: r.data.pixCopyPaste, expiresAt: r.data.expiresAt });
+    setBusy(false);
+    onChange();
+  }
+
+  useEffect(() => {
+    if (!pix) void generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const expired = !!pix && left === 0;
+  return (
+    <section className="pay" aria-labelledby="pix-title" aria-busy={busy}>
+      <h2 id="pix-title">Pague o sinal por Pix: {formatBRL(amount)}</h2>
+      {pix && !expired && (
+        <p className="pay-when">
+          Seu horário fica guardado até <time dateTime={pix.expiresAt}>{fmtTime(pix.expiresAt)}</time>
+          <span className="score pay-left" aria-label={`faltam ${mmss(left)}`}>{mmss(left)}</span>
+        </p>
+      )}
+      {busy && !pix && <p className="hint">Gerando o Pix…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {pix && !expired && (
+        <>
+          <PixQR payload={pix.copy} label={`QR Code Pix de ${formatBRL(amount)} para a GK Mídias`} />
+          <div className="pay-copy">
+            <input className="input" readOnly value={pix.copy} aria-label="Pix copia e cola" onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn btn-primary" type="button" onClick={() => void navigator.clipboard.writeText(pix.copy).then(() => setCopied(true))}>
+              {copied ? "Código copiado" : "Copiar código Pix"}
+            </button>
+          </div>
+          <p className="hint">No app do banco, leia o QR Code ou escolha <strong>Pix copia e cola</strong>. A confirmação aparece aqui sozinha assim que o pagamento cair.</p>
+        </>
+      )}
+      {(expired || (error && !busy)) && (
+        <>
+          {expired && <p className="notice">O prazo deste Pix acabou e o horário foi liberado. Se ainda estiver livre, você pode gerar outro.</p>}
+          <div className="actions"><button className="btn btn-primary" type="button" disabled={busy} onClick={() => { setPix(null); void generate(); }}>Gerar novo Pix</button></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Prazo do sinal venceu sem pagamento: o cliente pode tentar de novo se o horário continuar livre. */
+function RetryPix({ code, token, onChange }: { code: string; token: string; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="pay" aria-labelledby="retry-title">
+      <h2 id="retry-title">O prazo do Pix acabou</h2>
+      <p>O horário foi liberado porque o sinal não foi pago a tempo. Se ele ainda estiver livre, gere um novo Pix para guardar a data de novo.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="actions">
+        <button className="btn btn-primary" type="button" disabled={busy} onClick={async () => {
+          setBusy(true); setError(null);
+          const r = await createDepositPix(code, token);
+          setBusy(false);
+          if (!r.ok) return setError(r.error);
+          onChange();
+        }}>{busy ? "Gerando…" : "Gerar novo Pix"}</button>
+      </div>
+    </section>
   );
 }
 

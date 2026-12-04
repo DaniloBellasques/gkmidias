@@ -2,7 +2,7 @@
 // O pagamento só vira "confirmado" pelo webhook — nunca aqui.
 import { adminClient, cors, env, json, requireStaff, serve } from "../_shared/http.ts";
 
-const MP = "https://api.mercadopago.com";
+const MP = Deno.env.get("MERCADOPAGO_API_URL") || "https://api.mercadopago.com";
 
 function mpDate(d: Date): string {
   // formato aceito pelo MP: 2026-12-03T20:00:00.000-03:00 (horário de Brasília)

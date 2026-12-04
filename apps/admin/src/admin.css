@@ -305,3 +305,7 @@ legend { font-weight: 800; padding: 0 6px; margin-left: -6px; }
   .team-admin-item, .svc-item { grid-template-columns: 1fr; }
   .agenda-item { grid-template-columns: 1fr; }
 }
+/* Configurações de deslocamento: coordenadas opcionais */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 12px 0 6px; }
+details > summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+@media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } }

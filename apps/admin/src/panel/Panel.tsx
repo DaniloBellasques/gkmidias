@@ -46,6 +46,7 @@ export function Panel({ email }: { email: string }) {
           { path: "/site/contato", element: <Settings key="contato" part="contato" /> },
           { path: "/site/redes", element: <Settings key="redes" part="redes" /> },
           { path: "/site/comercial", element: <Settings key="comercial" part="comercial" /> },
+          { path: "/site/deslocamento", element: <Settings key="deslocamento" part="deslocamento" /> },
           // endereços antigos do painel continuam funcionando
           { path: "/conteudo", element: <Navigate to="/site/visao-geral" replace /> },
           { path: "/configuracoes", element: <Navigate to="/site/comercial" replace /> },

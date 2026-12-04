@@ -177,16 +177,21 @@ export function Clients() {
 }
 
 // ------------------------------------------------------------------ financeiro
-type Pay = { id: string; kind: "deposit" | "balance"; amount_cents: number; status: string; confirmed_at: string | null; created_at: string; order: { id: string; code: string; team: string } | null };
+type Pay = { id: string; kind: "deposit" | "balance"; amount_cents: number; status: string; provider: string; provider_payment_id: string | null; confirmed_at: string | null; created_at: string; expires_at: string | null; order: { id: string; code: string; team: string; status: OrderStatus } | null };
+const PAY_STATUS: Record<string, string> = { confirmed: "Pago", pending: "Pendente", expired: "Vencido", failed: "Falhou", refunded: "Devolvido" };
+const PAY_FILTERS = [["todos", "Todos"], ["confirmed", "Pagos"], ["pending", "Pendentes"], ["expired", "Vencidos"], ["refunded", "Devolvidos"], ["cancelled", "Pedido cancelado"]] as const;
 type Open = { id: string; code: string; team: string; status: OrderStatus; total_cents: number; deposit_cents: number; event_date: string; payments: { amount_cents: number; status: string }[] };
 export function Finance() {
   const [pays, setPays] = useState<Pay[] | null>(null);
   const [open, setOpen] = useState<Open[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<(typeof PAY_FILTERS)[number][0]>("todos");
   useEffect(() => {
     void (async () => {
       const [a, b] = await Promise.all([
-        supabase!.from("payments").select("id, kind, amount_cents, status, confirmed_at, created_at, order:orders(id, code, team)").in("status", ["confirmed", "refunded"]).order("confirmed_at", { ascending: false }).limit(200),
+        // linhas reservadas que não chegaram a virar cobrança (sem identificador) ficam de fora
+        supabase!.from("payments").select("id, kind, amount_cents, status, provider, provider_payment_id, confirmed_at, created_at, expires_at, order:orders(id, code, team, status)")
+          .or("provider_payment_id.not.is.null,provider.eq.manual").order("created_at", { ascending: false }).limit(300),
         supabase!.from("orders").select("id, code, team, status, total_cents, deposit_cents, event_date, payments(amount_cents, status)").in("status", ["awaiting_deposit", "confirmed"]).order("event_date"),
       ]);
       if (a.error || b.error) return setError(friendly((a.error ?? b.error)!.message));
@@ -198,16 +203,19 @@ export function Finance() {
   const ok = (pays ?? []).filter((p) => p.status === "confirmed");
   const inMonth = ok.filter((p) => p.confirmed_at && dayKey(new Date(p.confirmed_at)).startsWith(month)).reduce((s, p) => s + p.amount_cents, 0);
   const refunded = (pays ?? []).filter((p) => p.status === "refunded").reduce((s, p) => s + p.amount_cents, 0);
+  const shown = (pays ?? []).filter((p) => filter === "todos" ? true : filter === "cancelled" ? p.order?.status === "cancelled" || p.order?.status === "declined" : p.status === filter);
+  const pendingNow = (pays ?? []).filter((p) => p.status === "pending").reduce((s, p) => s + p.amount_cents, 0);
   const owed = open.map((o) => ({ ...o, paid: o.payments.filter((p) => p.status === "confirmed").reduce((s, p) => s + p.amount_cents, 0) }));
   const toReceive = owed.reduce((s, o) => s + (o.total_cents - o.paid), 0);
   return (
     <section>
       <div className="page-head"><h1>Financeiro</h1></div>
-      <p className="muted">Pagamentos por Pix confirmados pelo responsável no pedido. Nada aqui movimenta dinheiro.</p>
+      <p className="muted">Pix confirmados pelo Mercado Pago (automático) ou pelo responsável no pedido. Nada aqui movimenta dinheiro.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="overview">
         <li className="card"><h2>Recebido no mês</h2><p className="big">{formatBRL(inMonth)}</p></li>
         <li className="card"><h2>A receber</h2><p className="big">{formatBRL(toReceive)}</p><small className="muted">{owed.length} pedido{owed.length === 1 ? "" : "s"} aguardando sinal ou saldo</small></li>
+        <li className="card"><h2>Pix pendentes</h2><p className="big">{formatBRL(pendingNow)}</p><small className="muted">aguardando o cliente pagar</small></li>
         <li className="card"><h2>Devolvido</h2><p className="big">{formatBRL(refunded)}</p><small className="muted">sinais devolvidos em cancelamentos</small></li>
       </ul>
       {owed.length > 0 && (
@@ -222,17 +230,26 @@ export function Finance() {
         </div>
       )}
       <div className="card">
-        <h2>Pagamentos</h2>
-        {pays && pays.length === 0 && <p className="muted">Nenhum pagamento confirmado ainda.</p>}
-        {pays && pays.length > 0 && (
+        <div className="page-head"><h2>Pagamentos</h2>
+          <label className="inline">Mostrar
+            <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+              {PAY_FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </label>
+        </div>
+        {pays && shown.length === 0 && <p className="muted">Nenhum pagamento {filter === "todos" ? "registrado ainda" : "nesta situação"}.</p>}
+        {shown.length > 0 && (
           <table className="table">
-            <thead><tr><th>Data</th><th>Pedido</th><th>Tipo</th><th>Valor</th></tr></thead>
-            <tbody>{pays.map((p) => (
+            <thead><tr><th>Pago em</th><th>Pedido</th><th>Tipo</th><th>Situação</th><th>Valor</th><th>Transação</th></tr></thead>
+            <tbody>{shown.map((p) => (
               <tr key={p.id}>
-                <td className="nowrap">{p.confirmed_at ? new Date(p.confirmed_at).toLocaleDateString("pt-BR", { timeZone: TZ }) : "—"}</td>
-                <td data-label="Pedido">{p.order ? <Link to={`/pedidos/${p.order.id}`}>{p.order.code}</Link> : "—"}</td>
-                <td data-label="Tipo">{p.kind === "deposit" ? "Sinal" : "Saldo"}{p.status === "refunded" ? " (devolvido)" : ""}</td>
+                <td className="nowrap">{p.confirmed_at ? new Date(p.confirmed_at).toLocaleString("pt-BR", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })
+                  : p.status === "pending" && p.expires_at ? <span className="muted">vence {new Date(p.expires_at).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}</span> : "—"}</td>
+                <td data-label="Pedido">{p.order ? <><Link to={`/pedidos/${p.order.id}`}>{p.order.code}</Link>{(p.order.status === "cancelled" || p.order.status === "declined") && <small className="muted"> · cancelado</small>}</> : "—"}</td>
+                <td data-label="Tipo">{p.kind === "deposit" ? "Sinal" : "Saldo"}</td>
+                <td data-label="Situação"><span className={`status${p.status === "confirmed" ? " is-pub" : p.status === "pending" ? " is-new" : ""}`}>{PAY_STATUS[p.status] ?? p.status}</span></td>
                 <td className="nowrap" data-label="Valor">{formatBRL(p.amount_cents)}</td>
+                <td data-label="Transação"><small className="muted">{p.provider === "manual" ? "registrado pela equipe" : p.provider_payment_id ? `Mercado Pago ${p.provider_payment_id}` : "—"}</small></td>
               </tr>
             ))}</tbody>
           </table>

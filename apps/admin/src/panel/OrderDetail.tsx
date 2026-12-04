@@ -11,12 +11,12 @@ type Order = {
   athletes_count: number | null; travel_status: "ok" | "pending" | "out_of_area"; items_subtotal_cents: number; discount_cents: number;
   travel_cents: number; total_cents: number; deposit_cents: number; balance_cents: number; customer_notes: string | null;
   terms_version: string | null; terms_accepted_at: string | null; duration_minutes: number;
-  travel_one_way_km: number | null; travel_one_way_minutes: number | null;
+  travel_one_way_km: number | null; travel_one_way_minutes: number | null; travel_rule: string | null; venue_cep: string | null;
   roster: { athlete: { name: string; jersey_number: string | null } | null }[];
   customer: { name: string; whatsapp: string; email: string | null } | null;
 };
 type Item = { name: string; detail: string; amount_cents: number; parent_id: string | null };
-type Payment = { id: string; kind: "deposit" | "balance" | "other"; amount_cents: number; status: string; provider: string; manual_note: string | null; confirmed_at: string | null; created_at: string };
+type Payment = { id: string; kind: "deposit" | "balance" | "other"; amount_cents: number; status: string; provider: string; provider_payment_id: string | null; manual_note: string | null; confirmed_at: string | null; created_at: string; expires_at: string | null };
 type History = { id: number; to_status: OrderStatus; note: string | null; changed_at: string };
 type Staff = { id: string; name: string };
 
@@ -42,7 +42,7 @@ export function OrderDetail() {
     const [a, b, c, d, e, f] = await Promise.all([
       supabase!.from("orders").select("*, customer:customers(name, whatsapp, email), roster:order_athletes(athlete:athletes(name, jersey_number))").eq("id", id).maybeSingle(),
       supabase!.from("order_items").select("name, detail, amount_cents, parent_id").eq("order_id", id).order("sort"),
-      supabase!.from("payments").select("id, kind, amount_cents, status, provider, manual_note, confirmed_at, created_at").eq("order_id", id).order("created_at"),
+      supabase!.from("payments").select("id, kind, amount_cents, status, provider, provider_payment_id, manual_note, confirmed_at, created_at, expires_at").eq("order_id", id).order("created_at"),
       supabase!.from("order_status_history").select("id, to_status, note, changed_at").eq("order_id", id).order("id", { ascending: false }),
       supabase!.from("staff").select("id, name").eq("active", true).order("name"),
       supabase!.from("settings").select("cancel_refund_hours").maybeSingle(),
@@ -98,7 +98,7 @@ export function OrderDetail() {
             <dt>Horário do jogo</dt><dd>{fmtDay(o.event_date)} às <strong>{o.start_time.slice(0, 5)}</strong> <small className="muted">(horário de Brasília)</small></dd>
             <dt>Período reservado</dt><dd>{reserved(o)}</dd>
             <dt>Jogo</dt><dd>{o.sport}, {o.category} — {o.championship}</dd>
-            <dt>Local</dt><dd>{o.venue_name}<br /><span className="muted">{o.address}</span></dd>
+            <dt>Local</dt><dd>{o.venue_name}<br /><span className="muted">{o.address}{o.venue_cep ? ` · CEP ${o.venue_cep.slice(0, 5)}-${o.venue_cep.slice(5)}` : ""}</span></dd>
             <dt>Formato</dt><dd>{o.format === "package" ? `Pacote${o.athletes_count ? `, ${o.athletes_count} atleta(s)` : ""}` : "Avulso"}</dd>
             {o.roster?.length > 0 && <><dt>Atletas</dt><dd><ul className="roster">{o.roster.filter((r) => r.athlete).map((r, i) => <li key={i}>{r.athlete!.name}{r.athlete!.jersey_number ? <> · camisa <strong>{r.athlete!.jersey_number}</strong></> : null}</li>)}</ul></dd></>}
             {o.customer_notes && <><dt>Observações</dt><dd>{o.customer_notes}</dd></>}
@@ -117,7 +117,7 @@ export function OrderDetail() {
           <h2>Valores</h2>
           <ul className="lines">
             {items.map((it, i) => <li key={i} className={it.parent_id ? "is-addon" : ""}><span>{it.name}<small className="muted"> {it.detail}</small></span><span>{formatBRL(it.amount_cents)}</span></li>)}
-            <li><span>Deslocamento{o.travel_one_way_km != null && <small className="muted"> {String(o.travel_one_way_km).replace(".", ",")} km, {o.travel_one_way_minutes} min (ida)</small>}</span><span>{o.travel_status === "pending" ? "a calcular" : o.travel_status === "out_of_area" ? "fora da área" : formatBRL(o.travel_cents)}</span></li>
+            <li><span>Deslocamento{o.travel_one_way_km != null && <small className="muted"> {String(o.travel_one_way_km).replace(".", ",")} km, {o.travel_one_way_minutes} min (ida)</small>}</span><span>{o.travel_rule === "desativado" ? "não cobrado" : o.travel_status === "pending" ? "a calcular" : o.travel_status === "out_of_area" ? "fora da área" : formatBRL(o.travel_cents)}</span></li>
             {o.discount_cents > 0 && <li><span>Desconto</span><span>− {formatBRL(o.discount_cents)}</span></li>}
             <li className="total"><span>Total</span><span>{formatBRL(o.total_cents)}</span></li>
             <li><span>Sinal (30%)</span><span>{formatBRL(o.deposit_cents)}</span></li>
@@ -129,7 +129,8 @@ export function OrderDetail() {
           {payments.length === 0 ? <p className="muted">Nenhum pagamento registrado.</p> : (
             <ul className="lines">
               {payments.map((p) => (
-                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}<small className="muted"> {p.confirmed_at ? dt(p.confirmed_at) : dt(p.created_at)}{p.manual_note ? ` — ${p.manual_note}` : ""}</small></span><span>{formatBRL(p.amount_cents)}</span></li>
+                <li key={p.id}><span>{KIND_LABEL[p.kind]} · {PAY_LABEL[p.status] ?? p.status}{p.provider === "mercadopago" ? " · Pix Mercado Pago" : p.provider === "manual" ? " · registrado pela equipe" : ""}
+                  <small className="muted"> {p.confirmed_at ? `pago em ${dt(p.confirmed_at)}` : p.status === "pending" && p.expires_at ? `vence ${dt(p.expires_at)}` : dt(p.created_at)}{p.provider_payment_id && p.provider !== "manual" ? ` · transação ${p.provider_payment_id}` : ""}{p.manual_note ? ` — ${p.manual_note}` : ""}</small></span><span>{formatBRL(p.amount_cents)}</span></li>
               ))}
             </ul>
           )}

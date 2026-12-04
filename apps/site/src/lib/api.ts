@@ -43,6 +43,12 @@ export interface PublicSettings {
   youtubeUrl?: string | null;
   facebookUrl?: string | null;
   defaultEventMinutes?: number;
+  /** Pix do sinal gerado na hora (Mercado Pago) e confirmado sozinho. */
+  pixAuto?: boolean;
+  pixHoldMinutes?: number;
+  /** Cobrança de deslocamento ligada no Studio, e como é calculada. */
+  travelEnabled?: boolean;
+  travelMethod?: "fixed" | "per_km";
 }
 
 export interface MediaAsset {
@@ -213,6 +219,7 @@ export interface ServerQuote {
   discount: number;
   travel: number;
   travelStatus: "ok" | "pending" | "out_of_area";
+  travelRule?: string;
   provisional: boolean;
   total: number;
   deposit: number;
@@ -225,11 +232,26 @@ export async function previewQuote(cart: unknown, travelQuoteId: string | null):
   return error ? fail(error.message) : { ok: true, data: data as ServerQuote };
 }
 
-export async function submitBooking(payload: unknown): Promise<Result<{ code: string; token: string; quote: ServerQuote }>> {
+export interface BookingResult { code: string; token: string; quote: ServerQuote; status: "requested" | "awaiting_deposit"; holdUntil: string | null }
+export async function submitBooking(payload: unknown): Promise<Result<BookingResult>> {
   const supabase = await db();
   if (!supabase) return fail(NOT_CONFIGURED);
   const { data, error } = await supabase.rpc("create_booking_request", { payload });
-  return error ? fail(error.message) : { ok: true, data: data as { code: string; token: string; quote: ServerQuote } };
+  return error ? fail(error.message) : { ok: true, data: data as BookingResult };
+}
+
+/** Gera (ou reaproveita) o Pix do sinal no Mercado Pago. Quem confirma o pagamento é o webhook, nunca o navegador. */
+export interface DepositPix { amount: number; expiresAt: string; pixCopyPaste: string; pixQrBase64: string | null }
+export async function createDepositPix(code: string, token: string): Promise<Result<DepositPix | { busy: true }>> {
+  const supabase = await db();
+  if (!supabase) return fail(NOT_CONFIGURED);
+  const { data, error } = await supabase.functions.invoke("payment-pix", { body: { code, token } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const body = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+    return fail((body as { error?: string } | null)?.error ?? "Não foi possível gerar o Pix agora. Tente de novo em instantes.");
+  }
+  return { ok: true, data: data as DepositPix | { busy: true } };
 }
 
 export async function getOrder(code: string, token: string): Promise<Result<Record<string, unknown>>> {
@@ -247,6 +269,8 @@ export interface PaymentInfo {
     kind: "deposit" | "balance";
     amount: number;
     deadline: string | null;
+    /** sinal pelo Pix automático (Mercado Pago) */
+    auto?: boolean;
     pix: null | { key: string; name: string; city: string; txid: string };
   };
 }

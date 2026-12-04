@@ -19,6 +19,7 @@ export const SITE_SECTIONS: { path: string; label: string }[] = [
   { path: "contato", label: "Contato" },
   { path: "redes", label: "Redes sociais" },
   { path: "comercial", label: "Configurações comerciais" },
+  { path: "deslocamento", label: "Configurações de deslocamento" },
 ];
 
 const Msg = ({ m }: { m: { ok: boolean; t: string } | null }) => (m ? <p className={m.ok ? "ok" : "error"} role={m.ok ? "status" : "alert"}>{m.t}</p> : null);

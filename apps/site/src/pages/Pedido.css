@@ -131,3 +131,21 @@
   width: 100%;
   height: auto;
 }
+/* Pix automático: prazo com contagem regressiva */
+.pay-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0;
+}
+.pay-left {
+  color: var(--gold);
+  font-size: var(--t-lg);
+  font-variant-numeric: tabular-nums;
+}
+.pay .actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
