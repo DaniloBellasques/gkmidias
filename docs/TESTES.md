@@ -14,8 +14,8 @@ Rodados em 02/12/2026, sobre o código desta entrega. Todos os números abaixo s
 | Studio: pedidos chegando na hora, aprovação, Pix, agenda com bloqueios, clientes, financeiro | 14 de 14 | `bash tests/e2e/rodar.sh pedidos_studio` |
 | E — Segurança: visitante, pessoa logada fora da equipe, operadora e responsável; Storage público e privado, URLs assinadas, nenhuma chave secreta nos builds | 45 de 45 | `bash tests/e2e/rodar.sh seguranca` |
 | F — Logo e identidade em todos os lugares + 171 combinações de página × largura (360 a 1920 px) sem rolagem lateral nem erro | 33 de 33 | `bash tests/e2e/rodar.sh identidade` |
-| Banco real (GK-MIDIAS-PROD) | migração 0014 aplicada e conferida; verificador sem aviso novo | ver abaixo |
-| Pix automático e deslocamento: Studio liga as opções; CEP obrigatório; taxa no resumo; e-mail; Pix do Mercado Pago (funções reais no Deno contra um dublê da API); assinatura errada; confirmação sozinha; aviso repetido; prazo vencido e novo Pix; desligados; segurança | PIXRES | `bash tests/e2e/rodar.sh pix` |
+| Banco real (GK-MIDIAS-PROD) | migrações 0014, 0015 e 0016 aplicadas e conferidas; Edge Functions payment-pix, payment-webhook e travel-quote publicadas; verificador sem aviso novo | ver abaixo |
+| Pix automático e deslocamento: Studio liga as opções; CEP obrigatório; taxa no resumo; e-mail; Pix do Mercado Pago (funções reais no Deno contra um dublê da API); assinatura errada; confirmação sozinha; aviso repetido; prazo vencido e novo Pix; desligados; segurança | 66 de 66 | `bash tests/e2e/rodar.sh pix` |
 | Edge Functions: verificação de tipos (Deno 2.9) | 5 de 5 sem erro | `deno check supabase/functions/*/index.ts` |
 
 Os testes ponta a ponta rodam contra um Postgres com todas as migrações, atendido por uma ponte (`tests/e2e/ponte.mjs`) que se comporta como o Supabase: papéis `anon` e `authenticated`, RLS, Storage com as mesmas regras e limites dos buckets. Cada roteiro começa com banco novo. Os antigos `apps/admin/tests/*_simulado.py` testavam telas que foram substituídas pelo Gerenciar Site e não valem mais; ficaram no projeto só como histórico.

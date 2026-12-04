@@ -37,6 +37,7 @@ Revisão de 02/12/2026, feita no código e no projeto Supabase GK-MIDIAS-PROD (s
 - A função do Pix só gera cobrança para quem tem o link do pedido (código + token conferidos no banco). As funções internas (`prepare_deposit_pix`, `slot_available`, `hold_order_slot`) não são chamáveis pela API pública.
 - Uma cobrança pendente por pedido (índice único): dois cliques não geram dois Pix.
 - Só o responsável liga o Pix automático e altera o deslocamento.
+- Verificador de segurança do Supabase depois da 0015 e 0016: nenhum aviso novo (o único que apareceu, caminho de busca do gatilho do CEP de origem, foi corrigido na 0016).
 
 ### Migração 0014 (02/12/2026)
 
