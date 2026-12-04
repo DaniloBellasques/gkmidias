@@ -15,7 +15,7 @@ end $$;
 grant execute on function pg_temp.expect_error(text, text) to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- dados de teste (como dono do banco)
-update public.travel_settings set per_km_cents = 150, free_km = 20, min_fee_cents = 3000, round_trip = true, max_km = 150, base_address = 'Base (teste)';
+update public.travel_settings set enabled = true, method = 'per_km', per_km_cents = 150, free_km = 20, min_fee_cents = 3000, round_trip = true, max_km = 150, base_address = 'Base (teste)';
 insert into public.travel_exceptions (label, city, state, fixed_fee_cents) values ('Cidade isenta (teste)', 'Cidade Isenta', 'SP', 0);
 
 insert into public.catalog_items (id, kind, name, slug, model, unit_cents, min_charge_cents, duration_minutes, coverage_format) values
@@ -103,7 +103,7 @@ begin
 
   r := public.create_booking_request(jsonb_build_object(
     'date', d, 'format', 'package', 'athletes', 10, 'travelQuoteId', 'cccccccc-0000-4000-8000-000000000040',
-    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','opponent','Time B','championship','Copa Teste','venueName','Arena Teste','address','Rua de Teste, 100 - Cidade'),
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','opponent','Time B','championship','Copa Teste','venueName','Arena Teste','address','Rua de Teste, 100 - Cidade','cep','01001-000'),
     'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10,"addonIds":["22222222-2222-4222-8222-222222222222"]}]'::jsonb,
     'contact', jsonb_build_object('name','Responsável Teste','whatsapp','(11) 90000-0001','email','r@teste.com'), 'acceptTerms', true));
   code := r->>'code'; tok := r->>'token';
@@ -118,23 +118,23 @@ begin
   -- dados inválidos são recusados no servidor
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
     'date', d, 'format', 'package',
-    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100','cep','01001000'),
     'cart', '[{"itemId":"11111111-1111-4111-8111-111111111111","quantity":1,"athletes":10}]'::jsonb,
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'atletas');
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
     'date', (now() at time zone 'America/Sao_Paulo')::date, 'format', 'single',
-    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100','cep','01001000'),
     'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'não está disponível');
   -- sem aceite dos termos não agenda; serviço sob orçamento não entra no carrinho
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
     'date', d, 'format', 'single',
-    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100','cep','01001000'),
     'cart', '[{"itemId":"33333333-3333-4333-8333-333333333333","quantity":1}]'::jsonb,
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'))), 'aceite os Termos');
   perform pg_temp.expect_error(format($q$select public.create_booking_request(%L::jsonb)$q$, jsonb_build_object(
     'date', d, 'format', 'single',
-    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100'),
+    'game', jsonb_build_object('sport','Futebol','startTime','09:30','category','Sub-13','team','Time A','championship','Copa','venueName','Arena','address','Rua de Teste, 100','cep','01001000'),
     'cart', jsonb_build_array(jsonb_build_object('itemId', (select id from public.catalog_items where slug = 'fotografia-esportiva'), 'quantity', 1)),
     'contact', jsonb_build_object('name','Resp','whatsapp','11900000001'), 'acceptTerms', true)), 'sob orçamento');
   raise notice 'ok 4: visitante isolado; solicitação recalculada no servidor';
@@ -365,12 +365,15 @@ do $$ begin
 end $$;
 reset role;
 
+-- daqui em diante o deslocamento fica desligado (padrão da 0015): os pedidos não precisam de CEP
+update public.travel_settings set enabled = false;
+
 -- ---------------------------------------------------------------- 15. Pix direto e cancelamento (02/12/2026)
 do $$
 declare r jsonb;
 begin
   r := public.get_public_settings();
-  assert (r->>'cancelRefundHours')::int = 24 and not (r ? 'pixKey') and r::text not like '%pix%', 'configurações públicas sem chave Pix';
+  assert (r->>'cancelRefundHours')::int = 24 and not (r ? 'pixKey') and r::text !~* '(pix_?key|receiver|\+55)', 'configurações públicas sem chave Pix';
   assert r->>'whatsapp' = '11932191997' and r->>'instagram' = 'gk.midias', 'contato inicial';
   assert (select count(*) from public.catalog_items where slug in ('video-do-jogo','melhores-momentos','dvd-empresarios')) = 3, 'catálogo inicial';
   assert (select terms_version is not null and terms_accepted_at is not null from public.orders where code like 'GK-%' and code <> 'GK-TESTE2' order by created_at limit 1), 'aceite gravado no pedido';
@@ -731,5 +734,250 @@ begin
   assert exists (select 1 from public.site_images where key = 'fechamento'), 'imagens da página inicial públicas';
   assert not exists (select 1 from public.media_assets where storage_bucket = 'privado'), 'visitante não vê fotos privadas';
   raise notice 'ok 20f: visitante só vê o que está publicado';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 21. Pix automático e deslocamento configurável (migração 0015)
+create or replace function pg_temp.pedido21(d date, hora text, fone text, email text default 'cliente@teste.com', cep text default null, qtd int default 10)
+returns jsonb language sql as $f$
+  select public.create_booking_request(jsonb_build_object('date', d, 'format', 'single',
+    'game', jsonb_build_object('sport','Futsal','startTime',hora,'category','Sub-15','team','Time 21','championship','Copa','venueName','Ginásio',
+                               'address','Rua do Teste 21, 10 - Cidade','cep',cep),
+    'cart', jsonb_build_array(jsonb_build_object('itemId','33333333-3333-4333-8333-333333333333','quantity',qtd)),
+    'contact', jsonb_build_object('name','Cliente 21','whatsapp',fone,'email',email), 'acceptTerms', true));
+$f$;
+grant execute on function pg_temp.pedido21(date, text, text, text, text, int) to anon;
+create temp table t21 (k text primary key, code text, tok text);
+grant all on t21 to anon, authenticated, service_role;
+
+-- 21a. deslocamento desligado: sem CEP, sem taxa; o exemplo do briefing sem deslocamento
+set role anon;
+do $$
+declare r jsonb; s jsonb := public.get_public_settings();
+begin
+  assert (s->>'travelEnabled')::boolean = false and (s->>'pixAuto')::boolean = false, 'padrões: deslocamento e Pix automático desligados';
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 60, '10:00', '11900002101');
+  assert (r->'quote'->>'travel')::int = 0 and r->'quote'->>'travelRule' = 'desativado' and (r->'quote'->>'total')::int = 50000, 'sem deslocamento: só serviços';
+  assert (r->'quote'->>'deposit')::int = 15000 and (r->'quote'->>'balance')::int = 35000, 'sinal 30% de R$ 500';
+  assert r->>'status' = 'requested', 'Pix automático desligado: a equipe aprova como antes';
+  raise notice 'ok 21a: deslocamento desligado não pede CEP nem cobra; Pix automático desligado mantém o fluxo antigo';
+end $$;
+reset role;
+
+-- 21b. deslocamento ligado com taxa fixa (valor definido pelo responsável): exemplo do briefing
+update public.travel_settings set enabled = true, method = 'fixed', fixed_fee_cents = 5000, origin_cep = '09750000';
+set role anon;
+do $$
+declare r jsonb;
+begin
+  perform pg_temp.expect_error($q$select pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 61, '10:00', '11900002102')$q$, 'CEP do local');
+  perform pg_temp.expect_error($q$select pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 61, '10:00', '11900002102', 'a@b.com', '123')$q$, 'CEP inválido');
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 61, '10:00', '11900002102', 'cliente@teste.com', '01001-000');
+  assert (r->'quote'->>'travel')::int = 5000 and r->'quote'->>'travelRule' = 'taxa_fixa', 'taxa fixa';
+  assert (r->'quote'->>'total')::int = 55000 and (r->'quote'->>'deposit')::int = 16500 and (r->'quote'->>'balance')::int = 38500, 'R$ 500 + R$ 50 = R$ 550; sinal R$ 165; restante R$ 385';
+  insert into t21 values ('fixa', r->>'code', r->>'token');
+  assert (public.get_order_for_customer(r->>'code', r->>'token')->>'travelRule') = 'taxa_fixa', 'regra gravada no pedido';
+end $$;
+reset role;
+-- mudar a configuração não mexe no pedido já feito
+update public.travel_settings set fixed_fee_cents = 9000;
+do $$ begin
+  assert (select travel_cents = 5000 and total_cents = 55000 and venue_cep = '01001000' from public.orders where code = (select code from t21 where k = 'fixa')), 'pedido antigo guarda o valor da época';
+  assert (select base_lat is null from public.travel_settings), 'CEP de origem novo apaga as coordenadas antigas';
+  raise notice 'ok 21b: taxa fixa exige CEP válido, entra no total e no sinal; mudança não altera pedidos antigos';
+end $$;
+
+-- 21c. por km sem cotação: fica "a calcular" (a equipe confere) mesmo com Pix automático
+update public.travel_settings set method = 'per_km';
+update public.settings set pix_auto = true, pix_hold_minutes = 30;
+set role anon;
+do $$
+declare r jsonb;
+begin
+  perform pg_temp.expect_error($q$select pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 62, '10:00', '11900002103', null, '01001000')$q$, 'e-mail');
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 62, '10:00', '11900002103', 'cliente@teste.com', '01001000');
+  assert r->'quote'->>'travelStatus' = 'pending' and r->>'status' = 'requested', 'deslocamento a calcular: passa pela equipe';
+  raise notice 'ok 21c: com Pix automático, e-mail obrigatório; deslocamento a calcular continua passando pela equipe';
+end $$;
+reset role;
+
+-- 21d. Pix automático: horário segurado por 30 min, sem chave Pix na página, cobrança só pela função do servidor
+update public.travel_settings set enabled = false;
+set role anon;
+do $$
+declare r jsonb; p jsonb;
+begin
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 63, '15:00', '11900002104');
+  assert r->>'status' = 'awaiting_deposit' and (r->>'holdUntil')::timestamptz between now() + interval '29 minutes' and now() + interval '31 minutes', 'segurado por 30 min';
+  insert into t21 values ('auto', r->>'code', r->>'token');
+  p := public.get_order_payment_info(r->>'code', r->>'token');
+  assert (p->'due'->>'auto')::boolean and p->'due'->'pix' = 'null'::jsonb and (p->'due'->>'amount')::int = 15000, 'sinal automático, sem a chave da GK';
+  perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', r->>'code', r->>'token'), 'permission denied');
+  perform pg_temp.expect_error(format('select public.slot_available(tstzrange(now(), now() + interval %L))', '1 hour'), 'permission denied');
+  raise notice 'ok 21d: Pix automático segura o horário; visitante não chama as funções internas';
+end $$;
+reset role;
+
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'auto'); t text := (select tok from t21 where k = 'auto'); r jsonb; pid uuid;
+begin
+  perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', c, 'errado'), 'não encontrado');
+  r := public.prepare_deposit_pix(c, t);
+  assert not (r->>'reuse')::boolean and (r->>'amount')::int = 15000 and r->>'email' = 'cliente@teste.com', 'cobrança reservada: ' || r::text;
+  assert (r->>'expiresAt')::timestamptz >= now() + interval '30 minutes', 'Pix vale no mínimo 30 min';
+  pid := (r->>'paymentId')::uuid;
+  -- segundo clique enquanto o Mercado Pago responde: não cria outra cobrança
+  r := public.prepare_deposit_pix(c, t);
+  assert (r->>'busy')::boolean, 'segundo clique espera';
+  perform pg_temp.expect_error(format($q$insert into public.payments (order_id, kind, amount_cents, provider) values (%L, 'deposit', 15000, 'mercadopago')$q$,
+    (select id from public.orders where code = c)), 'payments_one_pending');
+  -- a função grava o retorno do Mercado Pago
+  update public.payments set provider_payment_id = 'MP-21', pix_copy_paste = '000201teste', pix_qr_base64 = 'iVBOR' where id = pid;
+  r := public.prepare_deposit_pix(c, t);
+  assert (r->>'reuse')::boolean and r->>'pixCopyPaste' = '000201teste', 'reaproveita o Pix em aberto';
+end $$;
+reset role;
+
+set role anon;
+do $$
+declare o jsonb := public.get_order_for_customer((select code from t21 where k = 'auto'), (select tok from t21 where k = 'auto'));
+begin
+  assert o->'payments'->0->>'pixCopyPaste' = '000201teste' and o->>'status' = 'awaiting_deposit', 'cliente vê o Pix: ' || o::text;
+  -- clicar em "já paguei" não existe: só o webhook confirma
+  perform pg_temp.expect_error($q$select public.confirm_provider_payment('mercadopago','x','MP-21',15000,'{}')$q$, 'permission denied');
+  perform pg_temp.expect_error($q$update public.payments set status = 'confirmed'$q$, 'permission denied');
+end $$;
+reset role;
+
+-- 21e. webhook: valor errado não confirma; valor certo confirma; aviso repetido não paga duas vezes
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'auto');
+begin
+  assert public.confirm_provider_payment('mercadopago', 'ev-21-0', 'MP-21', 100, '{}') = 'amount_mismatch', 'valor diferente';
+  assert (select status from public.orders where code = c) = 'awaiting_deposit', 'continua aguardando';
+  assert public.confirm_provider_payment('mercadopago', 'ev-21-1', 'MP-21', 15000, '{"status":"approved"}') = 'confirmed', 'confirma';
+  assert public.confirm_provider_payment('mercadopago', 'ev-21-1', 'MP-21', 15000, '{}') = 'duplicate', 'aviso repetido';
+  assert (select o.status = 'confirmed' and e.status = 'confirmed' and e.hold_expires_at is null
+          from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'pedido e agenda confirmados';
+  assert (select confirmed_at is not null and provider_status = 'approved' from public.payments where provider_payment_id = 'MP-21'), 'data e status do pagamento';
+  raise notice 'ok 21e: webhook confere valor, confirma uma vez e grava data e identificador';
+end $$;
+reset role;
+
+-- 21f. prazo vencido: horário liberado, Pix vencido, cliente gera de novo; pagamento atrasado com horário ocupado avisa a equipe
+set role anon;
+do $$
+declare r jsonb;
+begin
+  r := pg_temp.pedido21((now() at time zone 'America/Sao_Paulo')::date + 64, '15:00', '11900002105');
+  insert into t21 values ('vence', r->>'code', r->>'token');
+end $$;
+reset role;
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); r jsonb;
+begin
+  r := public.prepare_deposit_pix(c, t);
+  update public.payments set provider_payment_id = 'MP-21-V' where id = (r->>'paymentId')::uuid;
+end $$;
+reset role;
+update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
+update public.payments set expires_at = now() - interval '1 minute' where provider_payment_id = 'MP-21-V';
+do $$
+declare c text := (select code from t21 where k = 'vence'); d date := (now() at time zone 'America/Sao_Paulo')::date + 64;
+begin
+  assert (select status from public.get_availability(d, d)) = 'available', 'reserva vencida não ocupa a agenda antes mesmo da limpeza';
+  perform public.expire_holds();
+  assert (select status from public.orders where code = c) = 'requested', 'pedido volta a aguardar';
+  assert (select status from public.payments where provider_payment_id = 'MP-21-V') = 'expired', 'Pix vencido';
+  assert exists (select 1 from public.order_status_history h join public.orders o on o.id = h.order_id where o.code = c and h.note like 'Prazo do sinal venceu%'), 'histórico';
+end $$;
+-- cliente gera outro Pix: o horário estava livre, segura de novo reaproveitando a linha da agenda
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence'); r jsonb;
+begin
+  r := public.prepare_deposit_pix(c, t);
+  assert not (r->>'reuse')::boolean and (r->>'attempt')::int = 2, 'segunda tentativa: ' || r::text;
+  assert (select o.status = 'awaiting_deposit' and e.status = 'hold' from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'segurado de novo';
+  update public.payments set provider_payment_id = 'MP-21-V2' where id = (r->>'paymentId')::uuid;
+end $$;
+reset role;
+-- vence de novo, dois jogos confirmados ocupam o horário, e o primeiro Pix (vencido) é pago mesmo assim
+update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'vence'));
+select public.expire_holds();
+insert into public.events (title, status, period)
+select 'Ocupado 21', 'confirmed'::public.event_status, public.order_period(o) from public.orders o where code = (select code from t21 where k = 'vence')
+union all select 'Ocupado 21b', 'confirmed', public.order_period(o) from public.orders o where code = (select code from t21 where k = 'vence');
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'vence'); t text := (select tok from t21 where k = 'vence');
+begin
+  perform pg_temp.expect_error(format('select public.prepare_deposit_pix(%L, %L)', c, t), 'horário foi ocupado');
+  assert public.confirm_provider_payment('mercadopago', 'ev-21-v', 'MP-21-V', 15000, '{"status":"approved"}') = 'late_conflict', 'pago depois, horário ocupado';
+  assert (select status from public.orders where code = c) = 'requested', 'não confirma por cima de outro jogo';
+  assert exists (select 1 from public.notifications n join public.orders o on o.id = n.order_id where o.code = c and n.template = 'payment_needs_action'), 'equipe avisada para devolver';
+  raise notice 'ok 21f: prazo vencido libera o horário; novo Pix segura de novo; pagamento atrasado com horário ocupado avisa a equipe';
+end $$;
+reset role;
+
+-- 21g. pagamento atrasado com o horário livre confirma; equipe aprova de novo um pedido que venceu
+delete from public.events where title in ('Ocupado 21', 'Ocupado 21b');
+set role service_role;
+do $$
+declare c text := (select code from t21 where k = 'vence');
+begin
+  assert public.confirm_provider_payment('mercadopago', 'ev-21-v2', 'MP-21-V2', 15000, '{"status":"approved"}') = 'confirmed', 'pago depois, horário livre';
+  assert (select o.status = 'confirmed' and e.status = 'confirmed' from public.orders o join public.events e on e.order_id = o.id where o.code = c), 'confirmado';
+end $$;
+reset role;
+update public.settings set pix_auto = false;
+do $$
+declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
+begin
+  update public.events set status = 'cancelled' where order_id = o; -- não tem; garante o caminho
+  update public.orders set travel_status = 'ok' where id = o;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
+begin
+  perform public.approve_order_date(o, array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
+end $$;
+reset role;
+update public.events set hold_expires_at = now() - interval '1 minute' where order_id = (select id from public.orders where code = (select code from t21 where k = 'fixa'));
+select public.expire_holds();
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare o uuid := (select id from public.orders where code = (select code from t21 where k = 'fixa'));
+begin
+  perform public.approve_order_date(o, array['bbbbbbbb-0000-4000-8000-000000000001'::uuid]);
+  assert (select status from public.orders where id = o) = 'awaiting_deposit', 'aprovado de novo';
+  raise notice 'ok 21g: pagamento atrasado com horário livre confirma; aprovar de novo depois do prazo funciona';
+end $$;
+reset role;
+
+-- 21h. só o responsável liga o Pix automático e mexe no deslocamento
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$
+declare n int;
+begin
+  update public.settings set pix_auto = true; get diagnostics n = row_count; assert n = 0, 'operador não liga o Pix automático';
+  update public.travel_settings set enabled = true; get diagnostics n = row_count; assert n = 0, 'operador não liga o deslocamento';
+  assert (select count(*) from public.payments) > 0, 'operador vê os pagamentos';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare n int;
+begin
+  update public.settings set pix_hold_minutes = 20 where id; 
+exception when check_violation then
+  update public.settings set pix_hold_minutes = 60 where id; get diagnostics n = row_count; assert n = 1, 'responsável altera o prazo';
+  raise notice 'ok 21h: só o responsável liga o Pix automático e o deslocamento; prazo mínimo de 30 min';
 end $$;
 reset role;
