@@ -4,3 +4,8 @@ dist
 .env.local
 *.log
 .DS_Store
+
+# capturas geradas pelos testes ponta a ponta
+/*.png
+tests/e2e/*.png
+tests/e2e/node_modules
